@@ -79,7 +79,7 @@ window.StudioShell = {
         <div class="home-hero">
           <div>
             <div class="home-hero-title">PageMaker <span>by AK</span> Studio</div>
-            <div class="home-hero-sub">Select a print, imposition, or conversion workflow below to launch full-screen.</div>
+            <div class="home-hero-sub">Choose a tool to launch full-screen.</div>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <a href="downloads/PageMakerByAK.apk" download="PageMakerByAK.apk" class="btn btn-primary btn-sm" style="text-decoration:none;">
@@ -93,13 +93,12 @@ window.StudioShell = {
             <button class="home-tool-card" data-tool="${t.id}">
               <div class="home-tool-top">
                 <div class="home-tool-icon">${t.icon || '🛠'}</div>
-                <div>
+                <div style="min-width:0; flex:1;">
                   <div class="home-tool-name">${t.name}</div>
                   <div class="home-tool-tag">${t.shortDesc || ''}</div>
                 </div>
+                <span class="home-tool-cta">&rarr;</span>
               </div>
-              <div class="home-tool-desc">${t.description || ''}</div>
-              <div class="home-tool-cta">Open ${t.name} &rarr;</div>
             </button>
           `).join('')}
         </div>

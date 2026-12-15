@@ -5,35 +5,35 @@
 
 /* ── Design Tokens ─────────────────────────────────────────── */
 :root {
-  --bg: #0b0b10;
-  --surface: #12121a;
-  --surface-2: #1a1a26;
-  --surface-3: #22222e;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-2: rgba(255, 255, 255, 0.12);
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #263348;
+  --surface-3: #334155;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-2: rgba(148, 163, 184, 0.24);
 
-  --accent: #e8a838;
-  --accent-dim: rgba(232, 168, 56, 0.10);
-  --accent-glow: rgba(232, 168, 56, 0.25);
-  --accent-2: #5c9ced;
-  --green: #2ecb71;
-  --red: #e84040;
-  --orange: #e87040;
+  --accent: #38bdf8;
+  --accent-dim: rgba(56, 189, 248, 0.12);
+  --accent-glow: rgba(56, 189, 248, 0.26);
+  --accent-2: #818cf8;
+  --green: #34d399;
+  --red: #f87171;
+  --orange: #38bdf8;
 
-  --text: #f0f0f7;
-  --text-muted: rgba(240, 240, 247, 0.45);
-  --text-dim: rgba(240, 240, 247, 0.25);
+  --text: #f8fafc;
+  --text-muted: rgba(226, 232, 240, 0.65);
+  --text-dim: rgba(226, 232, 240, 0.35);
 
   --font: 'Inter', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', 'Fira Code', monospace;
 
-  --radius: 12px;
-  --radius-sm: 6px;
-  --radius-xs: 4px;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
-  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --shadow: 0 12px 36px rgba(2, 6, 23, 0.55);
+  --shadow-sm: 0 4px 14px rgba(2, 6, 23, 0.35);
   --transition: 0.18s ease;
-  --sidebar-w: 360px;
+  --sidebar-w: 340px;
 }
 
 /* ── Reset ─────────────────────────────────────────────────── */
@@ -2108,4 +2108,151 @@ body {
   font-weight: 700;
   color: #ffbe98;
   margin-top: 4px;
+}
+
+
+/* ── Modern Clean Cards & Responsive Breakpoints (Laptop / Tablet / Phone) ── */
+.card {
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.home-dashboard {
+  padding: 28px 28px 48px;
+  background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.10), transparent 45%),
+              radial-gradient(circle at bottom left, rgba(129, 140, 248, 0.08), transparent 45%);
+}
+
+.home-tool-card {
+  padding: 18px 20px;
+  gap: 8px;
+}
+
+.home-tool-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45), 0 0 18px rgba(56, 189, 248, 0.15);
+}
+
+.home-tool-icon {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(129, 140, 248, 0.14));
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.home-tool-cta {
+  color: var(--accent);
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --sidebar-w: 310px;
+  }
+}
+
+@media (max-width: 960px) {
+  html, body {
+    height: auto !important;
+    min-height: 100dvh;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .header {
+    height: auto;
+    min-height: 56px;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-meta {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .studio-shell,
+  .studio-shell-full {
+    height: auto !important;
+    min-height: calc(100dvh - 56px);
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .studio-viewport {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .studio-viewport > .app-layout,
+  .pb-layout {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .studio-viewport .sidebar {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border);
+    padding: 14px !important;
+    overflow: visible !important;
+  }
+
+  .studio-viewport > .app-layout > .main-content {
+    height: auto !important;
+    min-height: 60vh;
+    overflow: visible !important;
+  }
+
+  .studio-viewport .canvas-wrap {
+    min-height: 340px;
+    padding: 14px !important;
+  }
+
+  .preview-toolbar,
+  .stats-bar {
+    height: auto !important;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px !important;
+  }
+
+  .home-dashboard {
+    padding: 18px 16px 36px;
+  }
+
+  .home-hero {
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+
+  .home-tool-grid {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .header-badge,
+  .header-sub,
+  .studio-memory-pill {
+    display: none !important;
+  }
+
+  #studio-quick-switch {
+    flex: 1;
+    min-width: 0 !important;
+  }
+
+  .home-hero-title {
+    font-size: 18px;
+  }
+
+  .home-tool-grid {
+    grid-template-columns: 1fr;
+  }
 }
