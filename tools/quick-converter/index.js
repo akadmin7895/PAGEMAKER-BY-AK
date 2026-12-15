@@ -90,32 +90,38 @@
           </div>
 
           <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
-            <div class="form-group">
-              <label class="form-label">Size / Quality Mode</label>
-              <select class="select" id="qc-size-mode">
-                <option value="quality">Quality % Slider</option>
-                <option value="target">Target File Size (KB / MB)</option>
-              </select>
-            </div>
-            <div id="qc-quality-wrap" style="margin-top:8px;">
-              <div class="adjust-control-header" style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">
-                <span>Quality</span>
-                <span id="qc-quality-val" style="font-family:var(--mono); color:var(--text); font-weight:700;">90%</span>
+            <label class="qc-check-row">
+              <input type="checkbox" id="qc-use-size-quality">
+              <span>Adjust Size / Quality (% or KB/MB)</span>
+            </label>
+            <div id="qc-size-quality-opts" class="qc-base-sheet-box" style="display:none; border-top:none; padding-top:4px;">
+              <div class="form-group">
+                <label class="form-label">Size / Quality Mode</label>
+                <select class="select" id="qc-size-mode">
+                  <option value="quality">Quality % Slider</option>
+                  <option value="target">Target File Size (KB / MB)</option>
+                </select>
               </div>
-              <input type="range" class="adjust-slider" id="qc-quality-slider" min="10" max="100" step="1" value="90" style="width:100%;">
-            </div>
-            <div id="qc-target-wrap" style="display:none; margin-top:8px;">
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Max Size</label>
-                  <input type="number" class="input" id="qc-target-val" value="50" min="1" max="5000" step="1">
+              <div id="qc-quality-wrap" style="margin-top:4px;">
+                <div class="adjust-control-header" style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">
+                  <span>Quality</span>
+                  <span id="qc-quality-val" style="font-family:var(--mono); color:var(--text); font-weight:700;">90%</span>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Unit</label>
-                  <select class="select" id="qc-target-unit">
-                    <option value="KB" selected>KB</option>
-                    <option value="MB">MB</option>
-                  </select>
+                <input type="range" class="adjust-slider" id="qc-quality-slider" min="10" max="100" step="1" value="90" style="width:100%;">
+              </div>
+              <div id="qc-target-wrap" style="display:none; margin-top:4px;">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">Max Size</label>
+                    <input type="number" class="input" id="qc-target-val" value="50" min="1" max="5000" step="1">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Unit</label>
+                    <select class="select" id="qc-target-unit">
+                      <option value="KB" selected>KB</option>
+                      <option value="MB">MB</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
@@ -247,6 +253,7 @@
     outputFormat: 'tiff-multi',
     dpi: 300,
     colorSpace: 'cmyk',
+    useSizeQuality: false,
     sizeMode: 'quality', // 'quality' | 'target'
     qualityPct: 90,
     targetVal: 50,
@@ -460,7 +467,8 @@
     const toBlob = (c, m, q) => new Promise(res => c.toBlob(res, m, q));
 
     if (!targetBytes) {
-      return toBlob(canvas, mime, state.qualityPct / 100);
+      const q = state.useSizeQuality ? (state.qualityPct / 100) : 0.94;
+      return toBlob(canvas, mime, q);
     }
 
     if (mime === 'image/jpeg') {
@@ -522,9 +530,9 @@
     if (sPages) sPages.textContent = state.rawCanvases.length;
     if (sFmt) sFmt.textContent = state.outputFormat.toUpperCase();
     if (sSize) {
-      sSize.textContent = state.sizeMode === 'target'
-        ? `<= ${state.targetVal} ${state.targetUnit}`
-        : `${state.qualityPct}% Quality`;
+      sSize.textContent = !state.useSizeQuality
+        ? 'Default (94%)'
+        : (state.sizeMode === 'target' ? `<= ${state.targetVal} ${state.targetUnit}` : `${state.qualityPct}% Quality`);
     }
     if (badge) {
       badge.textContent = `${state.outputFormat.toUpperCase()} • ${state.dpi} DPI${state.useResize ? ` • ${targetPx.w}×${targetPx.h}px` : ''}`;
@@ -641,7 +649,7 @@
     const color = state.colorSpace;
     const baseName = state.baseName;
 
-    const targetBytes = state.sizeMode === 'target'
+    const targetBytes = (state.useSizeQuality && state.sizeMode === 'target')
       ? Math.max(1024, Math.round(state.targetVal * (state.targetUnit === 'MB' ? 1024 * 1024 : 1024)))
       : null;
 
@@ -762,6 +770,8 @@
     if (colEl) colEl.onchange = () => { state.colorSpace = colEl.value; renderPreview(); };
 
     // Quality % & Target KB/MB
+    const useSQEl = document.getElementById('qc-use-size-quality');
+    const sqOpts = document.getElementById('qc-size-quality-opts');
     const sizeModeEl = document.getElementById('qc-size-mode');
     const qualWrap = document.getElementById('qc-quality-wrap');
     const targWrap = document.getElementById('qc-target-wrap');
@@ -770,6 +780,13 @@
     const targValEl = document.getElementById('qc-target-val');
     const targUnitEl = document.getElementById('qc-target-unit');
 
+    if (useSQEl) {
+      useSQEl.onchange = () => {
+        state.useSizeQuality = useSQEl.checked;
+        if (sqOpts) sqOpts.style.display = state.useSizeQuality ? 'flex' : 'none';
+        renderPreview();
+      };
+    }
     if (sizeModeEl) {
       sizeModeEl.onchange = () => {
         state.sizeMode = sizeModeEl.value;
@@ -823,9 +840,12 @@
           if (colWrap) colWrap.style.display = p.fmt.startsWith('tiff') ? 'block' : 'none';
         }
         if (p.targetVal) {
+          state.useSizeQuality = true;
           state.sizeMode = 'target';
           state.targetVal = p.targetVal;
           state.targetUnit = p.targetUnit || 'KB';
+          if (useSQEl) useSQEl.checked = true;
+          if (sqOpts) sqOpts.style.display = 'flex';
           if (sizeModeEl) sizeModeEl.value = 'target';
           if (qualWrap) qualWrap.style.display = 'none';
           if (targWrap) targWrap.style.display = 'block';
