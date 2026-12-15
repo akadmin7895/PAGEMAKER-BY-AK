@@ -73,29 +73,40 @@ window.StudioShell = {
     const viewport = document.getElementById('studio-viewport');
     if (!viewport) return;
 
+    const TOOL_SVGS = {
+      'polaroid-maker': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="6" y="6" width="12" height="10" rx="1"/><circle cx="12" cy="11" r="2.2"/></svg>`,
+      'deck-maker': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M4 7v11a2 2 0 0 0 2 2h9"/><path d="M12 9l2 3-2 3-2-3z"/></svg>`,
+      'magazine-imposer': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M12 3v18"/></svg>`,
+      'file-color-converter': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="10" r="1.3"/><circle cx="14.5" cy="10" r="1.3"/><circle cx="12" cy="14.5" r="1.3"/></svg>`,
+      'booklet-imposer': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>`,
+      'magazine-tiff': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+      'pipeline-builder': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+    };
+
     const tools = window.ToolRegistry.list();
     viewport.innerHTML = `
       <div class="home-dashboard">
         <div class="home-hero">
-          <div>
-            <div class="home-hero-title">PageMaker <span>by AK</span> Studio</div>
-            <div class="home-hero-sub">Choose a tool to launch full-screen.</div>
+          <div style="display:flex; align-items:center; gap:14px;">
+            <img src="favicon.png" alt="PM" style="width:44px; height:44px; border-radius:10px;">
+            <div>
+              <div class="home-hero-title">PageMaker <span>by AK</span></div>
+              <div class="home-hero-sub" style="font-size:11.5px;">Print &amp; Imposition Studio</div>
+            </div>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <a href="downloads/PageMakerByAK.apk" download="PageMakerByAK.apk" class="btn btn-primary btn-sm" style="text-decoration:none;">
-              &#128241; Download Android APK
+              &#128241; Android APK
             </a>
-            <span class="imposition-metric-badge">${tools.length} Modular Tools Ready</span>
           </div>
         </div>
         <div class="home-tool-grid">
           ${tools.map(t => `
             <button class="home-tool-card" data-tool="${t.id}">
               <div class="home-tool-top">
-                <div class="home-tool-icon">${t.icon || '🛠'}</div>
+                <div class="home-tool-icon" style="color:var(--accent);">${TOOL_SVGS[t.id] || t.icon || '🛠'}</div>
                 <div style="min-width:0; flex:1;">
                   <div class="home-tool-name">${t.name}</div>
-                  <div class="home-tool-tag">${t.shortDesc || ''}</div>
                 </div>
                 <span class="home-tool-cta">&rarr;</span>
               </div>
