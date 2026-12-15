@@ -1992,3 +1992,120 @@ body {
   overflow-y: auto;
   height: 100%;
 }
+
+
+/* ── Full-Width Studio & Home Dashboard ─────────────────────── */
+.studio-shell-full {
+  grid-template-columns: 1fr !important;
+}
+
+.home-dashboard {
+  height: 100%;
+  overflow-y: auto;
+  padding: 28px 32px 48px;
+  background: radial-gradient(circle at top right, rgba(232, 112, 64, 0.08), transparent 45%),
+              radial-gradient(circle at bottom left, rgba(232, 168, 56, 0.06), transparent 45%);
+}
+
+.home-hero {
+  max-width: 1120px;
+  margin: 0 auto 26px;
+  padding: 24px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.home-hero-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  margin-bottom: 4px;
+}
+
+.home-hero-title span {
+  color: var(--accent);
+}
+
+.home-hero-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.home-tool-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.home-tool-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  font-family: var(--font);
+  transition: all 0.18s ease;
+}
+
+.home-tool-card:hover {
+  border-color: var(--orange);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(232, 112, 64, 0.16);
+}
+
+.home-tool-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-tool-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(232, 112, 64, 0.18), rgba(232, 168, 56, 0.12));
+  border: 1px solid rgba(232, 112, 64, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.home-tool-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.home-tool-tag {
+  font-size: 11px;
+  color: var(--accent);
+  font-family: var(--mono);
+}
+
+.home-tool-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.home-tool-cta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffbe98;
+  margin-top: 4px;
+}

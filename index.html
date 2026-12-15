@@ -23,7 +23,10 @@
 <!-- ── STUDIO HEADER ─────────────────────────────────────────── -->
 <header class="header">
   <div class="header-brand">
-    <div class="header-logo" style="background: linear-gradient(135deg, #e87040 0%, #e8a838 100%);">PM</div>
+    <button class="btn btn-secondary btn-sm" id="studio-home-btn" onclick="StudioShell.showHome()" style="display:none; margin-right:4px;" title="Back to Home Dashboard">
+      &#8592; Home
+    </button>
+    <div class="header-logo" style="background: linear-gradient(135deg, #e87040 0%, #e8a838 100%); cursor:pointer;" onclick="StudioShell.showHome()">PM</div>
     <div>
       <div class="header-title">PageMaker <span>by AK</span></div>
       <div class="header-sub" id="studio-active-tool-label">Modular Print &amp; Imposition Studio</div>
@@ -31,23 +34,16 @@
     <span class="header-badge">Studio v2.0</span>
   </div>
   <div class="header-meta">
+    <select class="select" id="studio-quick-switch" onchange="if(this.value==='home'){StudioShell.showHome();}else{StudioShell.openTool(this.value);}" style="height:30px; font-size:11.5px; width:auto; min-width:170px;">
+      <option value="home">&#127968; Home Dashboard</option>
+    </select>
     <span class="studio-memory-pill" id="studio-memory-pill"></span>
     <span class="offline-badge" id="studio-lib-status">&#9881; Loading&hellip;</span>
   </div>
 </header>
 
 <!-- ── STUDIO SHELL ──────────────────────────────────────────── -->
-<div class="studio-shell">
-  <aside class="studio-rail">
-    <div class="studio-rail-title">Print Tools</div>
-    <nav class="studio-tool-nav" id="studio-tool-nav"></nav>
-
-    <div style="margin-top:auto; padding:8px 6px; border-top:1px solid var(--border); font-size:10px; color:var(--text-muted); line-height:1.4;">
-      <strong style="color:var(--text);">Modular Plugin Architecture</strong><br>
-      All tools share standardized I/O payloads and can chain in the Pipeline Builder.
-    </div>
-  </aside>
-
+<div class="studio-shell studio-shell-full">
   <main class="studio-viewport" id="studio-viewport"></main>
 </div>
 

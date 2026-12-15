@@ -46,6 +46,10 @@
         <div class="card-title">Size Preset</div>
         <select id="preset-size" class="select" onchange="App.applyPreset(this.value)">
           <option value="">— Custom —</option>
+          <optgroup label="★ Hasticks Presets (Protected)">
+            <option value="hasticks_4x6_12x18">Hasticks 4×6" on 12×18" (3×2 Saddle-Stitch)</option>
+            <option value="A4_P_18x12">Hasticks A4 on 18×12" (2-up, 0.3" bleed)</option>
+          </optgroup>
           <optgroup label="4×6 Page">
             <option value="4x6_12x18">4×6" on 12×18" (3×2 grid)</option>
             <option value="4x6_13x19">4×6" on 13×19" (3×2 grid)</option>
@@ -90,22 +94,40 @@
       <div class="card">
         <div class="card-title">Page &amp; Sheet Size</div>
         <div class="form-group">
-          <div class="form-label">Target Page Size</div>
+          <div class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Target Page Size (in)</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px; font-size:10px;" onclick="App.swapDims('page-w','page-h')">⇄ Swap</button>
+          </div>
           <div class="form-row">
-            <div class="input-wrap"><input type="number" class="input" id="page-w" value="4" min="0.5" max="20" step="0.25"><span class="input-unit">W"</span></div>
-            <div class="input-wrap"><input type="number" class="input" id="page-h" value="6" min="0.5" max="30" step="0.25"><span class="input-unit">H"</span></div>
+            <div class="input-wrap"><input type="number" class="input" id="page-w" value="4" min="0.5" max="48" step="0.01"><span class="input-unit">W"</span></div>
+            <div class="input-wrap"><input type="number" class="input" id="page-h" value="6" min="0.5" max="48" step="0.01"><span class="input-unit">H"</span></div>
           </div>
         </div>
         <div class="form-group">
-          <div class="form-label">Master Sheet Size</div>
+          <div class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Master Sheet Size (in)</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px; font-size:10px;" onclick="App.swapDims('sheet-w','sheet-h')">⇄ Swap</button>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(8.27, 11.69)">A4</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(11.69, 16.54)">A3</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(12, 18)">12×18"</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(18, 12)">18×12"</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(13, 19)">13×19"</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 6px; font-size:10px;" onclick="App.setSheetDims(19, 13)">19×13"</button>
+          </div>
           <div class="form-row">
-            <div class="input-wrap"><input type="number" class="input" id="sheet-w" value="12" min="4" max="48" step="0.25"><span class="input-unit">W"</span></div>
-            <div class="input-wrap"><input type="number" class="input" id="sheet-h" value="18" min="4" max="60" step="0.25"><span class="input-unit">H"</span></div>
+            <div class="input-wrap"><input type="number" class="input" id="sheet-w" value="12" min="2" max="48" step="0.01"><span class="input-unit">W"</span></div>
+            <div class="input-wrap"><input type="number" class="input" id="sheet-h" value="18" min="2" max="60" step="0.01"><span class="input-unit">H"</span></div>
           </div>
         </div>
         <div class="form-group">
           <div class="form-label">Bleed per Page</div>
           <div class="input-wrap"><input type="number" class="input" id="bleed" value="0.125" min="0" max="0.5" step="0.0625"><span class="input-unit">inches</span></div>
+        </div>
+        <div class="toggle-row" style="margin-top:8px;">
+          <span>Auto-Fit Page if Larger Than Sheet</span>
+          <label class="toggle"><input type="checkbox" id="auto-fit-cell" onchange="App.onSettingsChange()"><span class="toggle-slider"></span></label>
         </div>
       </div>
       <div class="card">
@@ -624,14 +646,22 @@ const App = {
    * on the master sheet with bleed zones, centered.
    */
   computeGrid() {
-    const { pageW, pageH, sheetW, sheetH, bleed } = this.settings;
-    const cellW   = pageW + bleed * 2;
-    const cellH   = pageH + bleed * 2;
-    const cols    = Math.max(1, Math.floor(sheetW / cellW));
-    const rows    = Math.max(1, Math.floor(sheetH / cellH));
+    let { pageW, pageH, sheetW, sheetH, bleed } = this.settings;
+    let cellW = pageW + bleed * 2;
+    let cellH = pageH + bleed * 2;
+
+    const autoFit = document.getElementById('auto-fit-cell')?.checked;
+    if (autoFit && (cellW > sheetW || cellH > sheetH)) {
+      const scale = Math.min(sheetW / cellW, sheetH / cellH);
+      cellW *= scale;
+      cellH *= scale;
+    }
+
+    const cols    = Math.max(1, Math.floor((sheetW + 0.001) / cellW));
+    const rows    = Math.max(1, Math.floor((sheetH + 0.001) / cellH));
     const pps     = cols * rows;
     const offsetX = (sheetW - cols * cellW) / 2;  // centering margin X
-          const offsetY = (sheetH - rows * cellH) / 2;  // centering margin Y
+    const offsetY = (sheetH - rows * cellH) / 2;  // centering margin Y
     this.grid = { cols, rows, pps, cellW, cellH, offsetX, offsetY };
     return this.grid;
   },
@@ -1781,18 +1811,39 @@ const App = {
     });
   },
 
+  setSheetDims(w, h) {
+    const sw = document.getElementById('sheet-w');
+    const sh = document.getElementById('sheet-h');
+    if (sw) sw.value = w;
+    if (sh) sh.value = h;
+    this.onSettingsChange();
+  },
+
+  swapDims(idW, idH) {
+    const ew = document.getElementById(idW);
+    const eh = document.getElementById(idH);
+    if (!ew || !eh) return;
+    const tmp = ew.value;
+    ew.value = eh.value;
+    eh.value = tmp;
+    this.onSettingsChange();
+  },
+
   applyPreset(value) {
     const P = {
+      'hasticks_4x6_12x18': { pageW:4,   pageH:6,   sheetW:12, sheetH:18, bleed:0.125, mode:'saddle' },
       '4x6_12x18':      { pageW:4,   pageH:6,   sheetW:12, sheetH:18 },
       '4x6_13x19':      { pageW:4,   pageH:6,   sheetW:13, sheetH:19 },
       '4.5x6_12x18':    { pageW:6,   pageH:4.5, sheetW:12, sheetH:18 },
       '5.5x8.5_11x17':  { pageW:5.5, pageH:8.5, sheetW:11, sheetH:17 },
       '5.5x8.5_12x18':  { pageW:5.5, pageH:8.5, sheetW:12, sheetH:18 },
-      'A5_A4':       { pw: 5.83, ph: 8.27, sw: 11.69, sh: 8.27 },
-      'A5_A3':       { pw: 5.83, ph: 8.27, sw: 11.69, sh: 16.54 },
-      'A4_P_A3':     { pw: 8.27, ph: 11.69, sw: 16.54, sh: 11.69 },
+      'A5_A4':          { pageW:5.83, pageH:8.27, sheetW:11.69, sheetH:8.27, bleed:0.125 },
+      'A5_A3':          { pageW:5.83, pageH:8.27, sheetW:11.69, sheetH:16.54, bleed:0.125 },
+      'A4_P_A3':        { pageW:8.27, pageH:11.69, sheetW:16.54, sheetH:11.69, bleed:0.125 },
       'A4_P_18x12':     { pageW:8.27, pageH:11.69, sheetW:18, sheetH:12, bleed:0.3 },
       'A4_P_19x13':     { pageW:8.27, pageH:11.69, sheetW:19, sheetH:13, bleed:0.3 },
+      'A3_Spread_18x12':{ pageW:16.54, pageH:11.69, sheetW:18, sheetH:12, bleed:0.125 },
+      'A3_Spread_19x13':{ pageW:16.54, pageH:11.69, sheetW:19, sheetH:13, bleed:0.125 },
       'A4_L_12x18':     { pageW:11.69, pageH:8.27, sheetW:12, sheetH:18, bleed:0.3 },
       'A4_L_13x19':     { pageW:11.69, pageH:8.27, sheetW:13, sheetH:19, bleed:0.3 },
       '3x5_12x18':      { pageW:3,   pageH:5,   sheetW:12, sheetH:18 },
@@ -1807,18 +1858,28 @@ const App = {
       const bleedEl = document.getElementById('bleed');
       if (bleedEl) bleedEl.value = p.bleed;
     }
+    if (p.mode) {
+      const modeEl = document.getElementById('imposition-mode');
+      if (modeEl) modeEl.value = p.mode;
+    }
     this.onSettingsChange();
   },
 
   onSettingsChange() {
-    const get = id => parseFloat(document.getElementById(id)?.value) || 0;
+    const get = id => parseFloat(document.getElementById(id)?.value);
     const sel = id => document.getElementById(id)?.value || '';
 
-    this.settings.pageW       = get('page-w')  || 4;
-    this.settings.pageH       = get('page-h')  || 6;
-    this.settings.sheetW      = get('sheet-w') || 12;
-    this.settings.sheetH      = get('sheet-h') || 18;
-    this.settings.bleed       = get('bleed')   || 0.125;
+    const rawPageW  = get('page-w');
+    const rawPageH  = get('page-h');
+    const rawSheetW = get('sheet-w');
+    const rawSheetH = get('sheet-h');
+    const rawBleed  = get('bleed');
+
+    this.settings.pageW       = (!isNaN(rawPageW) && rawPageW > 0) ? rawPageW : 4;
+    this.settings.pageH       = (!isNaN(rawPageH) && rawPageH > 0) ? rawPageH : 6;
+    this.settings.sheetW      = (!isNaN(rawSheetW) && rawSheetW > 0) ? rawSheetW : 12;
+    this.settings.sheetH      = (!isNaN(rawSheetH) && rawSheetH > 0) ? rawSheetH : 18;
+    this.settings.bleed       = !isNaN(rawBleed) ? Math.max(0, rawBleed) : 0.125;
     this.settings.bindingEdge = sel('binding-edge') || 'left';
 
     this.computeGrid();

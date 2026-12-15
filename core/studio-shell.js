@@ -14,16 +14,14 @@ window.StudioShell = {
     this._checkLibraries();
     this.renderNav();
 
-    // Check URL query param ?tool=... or default to first registered tool
+    // Check URL query param ?tool=... or default to Home Dashboard
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('tool');
-    const tools = window.ToolRegistry.list();
-    const initial = (requested && window.ToolRegistry.get(requested))
-      ? requested
-      : (tools[0]?.id || null);
 
-    if (initial) {
-      this.openTool(initial);
+    if (requested && requested !== 'home' && window.ToolRegistry.get(requested)) {
+      this.openTool(requested);
+    } else {
+      this.showHome();
     }
   },
 
@@ -44,27 +42,69 @@ window.StudioShell = {
   },
 
   renderNav() {
-    const nav = document.getElementById('studio-tool-nav');
-    if (!nav) return;
+    const quick = document.getElementById('studio-quick-switch');
+    if (quick) {
+      const tools = window.ToolRegistry.list();
+      quick.innerHTML = `<option value="home">&#127968; Home Dashboard</option>` +
+        tools.map(t => `<option value="${t.id}">${t.icon || ''} ${t.name}</option>`).join('');
+    }
+  },
+
+  showHome() {
+    if (this.activeToolInstance && typeof this.activeToolInstance.unmount === 'function') {
+      try { this.activeToolInstance.unmount(); } catch (e) { console.warn('Unmount error:', e); }
+    }
+    this.activeToolId = 'home';
+    this.activeToolInstance = null;
+
+    const homeBtn = document.getElementById('studio-home-btn');
+    if (homeBtn) homeBtn.style.display = 'none';
+
+    const quick = document.getElementById('studio-quick-switch');
+    if (quick) quick.value = 'home';
+
+    const sub = document.getElementById('studio-active-tool-label');
+    if (sub) sub.textContent = 'Modular Print & Imposition Studio';
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete('tool');
+    window.history.replaceState({}, '', url.toString());
+
+    const viewport = document.getElementById('studio-viewport');
+    if (!viewport) return;
 
     const tools = window.ToolRegistry.list();
-    nav.innerHTML = '';
+    viewport.innerHTML = `
+      <div class="home-dashboard">
+        <div class="home-hero">
+          <div>
+            <div class="home-hero-title">PageMaker <span>by AK</span> Studio</div>
+            <div class="home-hero-sub">Select a print, imposition, or conversion workflow below to launch full-screen.</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="imposition-metric-badge">${tools.length} Modular Tools Ready</span>
+          </div>
+        </div>
+        <div class="home-tool-grid">
+          ${tools.map(t => `
+            <button class="home-tool-card" data-tool="${t.id}">
+              <div class="home-tool-top">
+                <div class="home-tool-icon">${t.icon || '🛠'}</div>
+                <div>
+                  <div class="home-tool-name">${t.name}</div>
+                  <div class="home-tool-tag">${t.shortDesc || ''}</div>
+                </div>
+              </div>
+              <div class="home-tool-desc">${t.description || ''}</div>
+              <div class="home-tool-cta">Open ${t.name} &rarr;</div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
 
-    tools.forEach(tool => {
-      const btn = document.createElement('button');
-      btn.className = 'studio-nav-btn' + (tool.id === this.activeToolId ? ' active' : '');
-      btn.id = `studio-nav-${tool.id}`;
-      btn.title = tool.description || tool.name;
-      btn.onclick = () => this.openTool(tool.id);
-
-      btn.innerHTML = `
-        <span class="studio-nav-icon">${tool.icon || '🛠'}</span>
-        <span class="studio-nav-text">
-          <span class="studio-nav-name">${tool.name}</span>
-          <span class="studio-nav-sub">${tool.shortDesc || ''}</span>
-        </span>
-      `;
-      nav.appendChild(btn);
+    viewport.querySelectorAll('.home-tool-card').forEach(card => {
+      card.onclick = () => this.openTool(card.getAttribute('data-tool'));
     });
   },
 
@@ -83,10 +123,11 @@ window.StudioShell = {
     this.activeToolId = toolId;
     this.activeToolInstance = tool;
 
-    // Update active nav highlight
-    document.querySelectorAll('.studio-nav-btn').forEach(b => {
-      b.classList.toggle('active', b.id === `studio-nav-${toolId}`);
-    });
+    const homeBtn = document.getElementById('studio-home-btn');
+    if (homeBtn) homeBtn.style.display = 'inline-flex';
+
+    const quick = document.getElementById('studio-quick-switch');
+    if (quick) quick.value = toolId;
 
     // Update header subtitle & URL without reload
     const sub = document.getElementById('studio-active-tool-label');
