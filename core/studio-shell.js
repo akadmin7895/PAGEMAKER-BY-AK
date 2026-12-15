@@ -81,7 +81,10 @@ window.StudioShell = {
             <div class="home-hero-title">PageMaker <span>by AK</span> Studio</div>
             <div class="home-hero-sub">Select a print, imposition, or conversion workflow below to launch full-screen.</div>
           </div>
-          <div style="display:flex; gap:8px; align-items:center;">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <a href="downloads/PageMakerByAK.apk" download="PageMakerByAK.apk" class="btn btn-primary btn-sm" style="text-decoration:none;">
+              &#128241; Download Android APK
+            </a>
             <span class="imposition-metric-badge">${tools.length} Modular Tools Ready</span>
           </div>
         </div>

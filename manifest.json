@@ -1,0 +1,17 @@
+{
+  "name": "PageMaker by AK Studio",
+  "short_name": "PageMaker AK",
+  "description": "Modular Print & Imposition Studio: Polaroid Maker, Deck/UNO Maker, Magazine Imposer, File & CMYK TIFF Converter, Booklet Imposer, and Pipeline Builder.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0b10",
+  "theme_color": "#0b0b10",
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
