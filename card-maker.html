@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card Maker — PageMaker by AK</title>
+  <meta name="description" content="Design, mock up, and generate print-ready files for custom playing cards and custom UNO cards.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="card-maker.css">
+</head>
+<body>
+<header class="header">
+  <div class="header-brand">
+    <div class="header-logo">PK</div>
+    <div>
+      <div class="header-title">PageMaker <span>by AK</span></div>
+      <div class="header-sub">Custom Card Designer &amp; Print Engine</div>
+    </div>
+    <span class="header-badge">Card Maker</span>
+  </div>
+  <div class="header-meta">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="index.html" class="cm-nav-link" style="text-decoration:none;" title="Pre-Press Imposition Engine">📑 Imposition Engine</a>
+      <a href="polaroid-maker.html" class="polaroid-nav-link" title="Multi-Polaroid Imposition & Auto-Framing Engine">📸 Polaroid Maker</a>
+    </div>
+    <span class="offline-badge" id="lib-status">&#9881; Loading&#8230;</span>
+  </div>
+</header>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <nav class="step-nav">
+      <button class="step-item active" onclick="CardApp.goToStep(1)" id="cm-step-btn-1"><span class="step-num">1</span><span class="step-label">Deck Type</span><span class="step-check">&#10003;</span></button>
+      <button class="step-item" onclick="CardApp.goToStep(2)" id="cm-step-btn-2"><span class="step-num">2</span><span class="step-label">Card Faces (Fronts)</span><span class="step-check">&#10003;</span></button>
+      <button class="step-item" onclick="CardApp.goToStep(3)" id="cm-step-btn-3"><span class="step-num">3</span><span class="step-label">Card Back</span><span class="step-check">&#10003;</span></button>
+      <button class="step-item" onclick="CardApp.goToStep(4)" id="cm-step-btn-4"><span class="step-num">4</span><span class="step-label">Box Mockup</span><span class="step-check">&#10003;</span></button>
+      <button class="step-item" onclick="CardApp.goToStep(5)" id="cm-step-btn-5"><span class="step-num">5</span><span class="step-label">Export PDF</span><span class="step-check">&#10003;</span></button>
+    </nav>
+    <!-- PANEL 1: DECK TYPE -->
+    <div id="cm-panel-1" class="step-panel">
+      <div class="card">
+        <div class="card-title">Choose Deck Type</div>
+        <div class="deck-type-grid">
+          <button class="deck-type-btn active" id="deck-playing" onclick="CardApp.setDeckType('playing')">
+            <div class="deck-type-icon">&#127183;</div>
+            <div class="deck-type-label">Standard Deck</div>
+            <div class="deck-type-sub">52 Cards &middot; Poker Size<br>2.5&#8243; &times; 3.5&#8243;</div>
+            <div class="deck-type-badge">&#9824;&#9829;&#9830;&#9827;</div>
+          </button>
+          <button class="deck-type-btn" id="deck-uno" onclick="CardApp.setDeckType('uno')">
+            <div class="deck-type-icon">&#127924;</div>
+            <div class="deck-type-label">UNO Deck</div>
+            <div class="deck-type-sub">108 Cards &middot; UNO Size<br>2.25&#8243; &times; 3.5&#8243;</div>
+            <div class="deck-type-badge uno-badge">UNO</div>
+          </button>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Deck Specifications</div><div id="deck-specs" class="detail-grid"></div></div>
+      <div class="card">
+        <div class="card-title">Print Sheet Size</div>
+        <div class="sheet-toggle-row">
+          <button class="sheet-toggle-btn active" id="sheet-12x18" onclick="CardApp.setSheetSize('12x18')"><div class="sheet-toggle-label">12 &times; 18&#8243;</div><div class="sheet-toggle-sub">Standard Wide</div></button>
+          <button class="sheet-toggle-btn" id="sheet-13x19" onclick="CardApp.setSheetSize('13x19')"><div class="sheet-toggle-label">13 &times; 19&#8243;</div><div class="sheet-toggle-sub">Super B</div></button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Card Options</div>
+        <div class="form-group"><div class="form-label">Bleed Margin</div><div class="input-wrap"><input type="number" class="input" id="card-bleed" value="0.125" min="0" max="0.25" step="0.0625"><span class="input-unit">inches</span></div></div>
+        <div class="toggles">
+          <div class="toggle-row"><span>Show card corner indices</span><label class="toggle"><input type="checkbox" id="show-indices" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Show suit symbols</span><label class="toggle"><input type="checkbox" id="show-suits" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Rounded card corners</span><label class="toggle"><input type="checkbox" id="round-corners" checked><span class="toggle-slider"></span></label></div>
+        </div>
+      </div>
+      <div class="info-box"><span class="info-icon">&#8505;</span><span>Standard Poker size is 2.5&#8243; &times; 3.5&#8243; with 1/8&#8243; corner radius. Bleed extends artwork beyond the cut line for professional trimming.</span></div>
+      <button class="btn btn-primary btn-full" onclick="CardApp.goToStep(2)">Configure Card Faces &rarr;</button>
+    </div>
+    <!-- PANEL 2: CARD FACES -->
+    <div id="cm-panel-2" class="step-panel" style="display:none;">
+      <div class="card">
+        <div class="card-title">Upload Card Face Images</div>
+        <div class="face-upload-info"><span class="face-count-badge" id="face-count-badge">0 / 52</span><span class="face-count-label">images uploaded</span></div>
+        <div class="progress-track"><div class="progress-track-fill" id="face-progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Upload Method</div>
+        <div class="upload-method-tabs"><button class="upload-tab active" id="tab-bulk" onclick="CardApp.setUploadMode('bulk')">Bulk Upload</button><button class="upload-tab" id="tab-individual" onclick="CardApp.setUploadMode('individual')">Per-Card Mapping</button></div>
+        <div id="mode-bulk" class="upload-mode">
+          <div class="drop-zone" id="face-drop-zone" onclick="document.getElementById('face-file-input').click()">
+            <span class="drop-icon">&#128193;</span><div class="drop-title">Drop 52 Images Here</div>
+            <div class="drop-subtitle">PNG/JPG files auto-sorted by filename<br>(001.png &rarr; 052.png)</div>
+            <div class="drop-formats"><span class="format-chip">PNG</span><span class="format-chip">JPG</span><span class="format-chip">WEBP</span></div>
+          </div>
+          <input type="file" id="face-file-input" multiple accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none" onchange="CardApp.onFaceFileInput(event)">
+        </div>
+        <div id="mode-individual" class="upload-mode" style="display:none;"><div class="individual-card-grid" id="individual-card-grid"></div></div>
+      </div>
+      <div class="card" id="face-thumbs-card" style="display:none;">
+        <div class="card-title"><span>Uploaded Faces</span><button class="btn btn-ghost btn-sm" onclick="CardApp.clearFaces()" style="float:right;margin-top:-2px;">Clear All</button></div>
+        <div class="face-thumb-grid" id="face-thumb-grid"></div>
+      </div>
+      <div class="info-box"><span class="info-icon">&#8505;</span><span>Your photo replaces the central artwork. Corner indices (rank + suit) are automatically overlaid to retain standard card appearance.</span></div>
+      <button class="btn btn-primary btn-full" onclick="CardApp.goToStep(3)" id="cm-btn-to-step3">Upload Card Back &rarr;</button>
+    </div>
+    <!-- PANEL 3: CARD BACK -->
+    <div id="cm-panel-3" class="step-panel" style="display:none;">
+      <div class="card">
+        <div class="card-title">Uniform Card Back</div>
+        <div class="back-preview-wrap">
+          <div class="back-preview-card" id="back-preview-card">
+            <div class="back-preview-placeholder" id="back-preview-placeholder"><span style="font-size:2rem;">&#128444;</span><span>No back image</span></div>
+            <canvas id="back-canvas" style="display:none; width:100%; height:100%; object-fit:cover; border-radius:6px;"></canvas>
+          </div>
+          <div class="back-preview-meta" id="back-preview-meta"></div>
+        </div>
+        <div class="drop-zone cm-back-drop" id="back-drop-zone" onclick="document.getElementById('back-file-input').click()">
+          <span class="drop-icon">&#127912;</span><div class="drop-title">Upload Back Design</div>
+          <div class="drop-subtitle">One image applied uniformly<br>to all 52 card backs</div>
+          <div class="drop-formats"><span class="format-chip">PNG</span><span class="format-chip">JPG</span><span class="format-chip">WEBP</span></div>
+        </div>
+        <input type="file" id="back-file-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none" onchange="CardApp.onBackFileInput(event)">
+      </div>
+      <div class="card">
+        <div class="card-title">Back Design Options</div>
+        <div class="toggles">
+          <div class="toggle-row"><span>Apply bleed to back image</span><label class="toggle"><input type="checkbox" id="back-bleed" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Mirror back horizontally</span><label class="toggle"><input type="checkbox" id="back-mirror"><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Show back on preview</span><label class="toggle"><input type="checkbox" id="show-back-preview" checked><span class="toggle-slider"></span></label></div>
+        </div>
+      </div>
+      <div class="info-box"><span class="info-icon">&#8505;</span><span>This single master image will be applied to the back of every card in the deck — matching the uniform back design style of professional card decks.</span></div>
+      <button class="btn btn-primary btn-full" onclick="CardApp.goToStep(4)" id="cm-btn-to-step4">View 3D Box Mockup &rarr;</button>
+    </div>
+    <!-- PANEL 4: BOX MOCKUP & PACKAGING DIELINE -->
+    <div id="cm-panel-4" class="step-panel" style="display:none;">
+      <div class="card">
+        <div class="card-title">Box Dieline &amp; Dimensions</div>
+        <div class="detail-grid">
+          <div class="detail-row"><span>Box Type</span><span class="accent">Tuck Box (52 Poker Cards)</span></div>
+          <div class="detail-row"><span>Inside Dimensions</span><span>2.55&#8243; &times; 3.55&#8243; &times; 0.75&#8243;</span></div>
+          <div class="detail-row"><span>Flat Net Size</span><span>7.05&#8243; &times; 6.15&#8243; (179 &times; 156 mm)</span></div>
+          <div class="detail-row"><span>12 &times; 18&#8243; Sheet Imposition</span><span class="green">2 Boxes per Sheet</span></div>
+          <div class="detail-row"><span>Card Capacity</span><span>52 Cards + 2 Jokers (300 gsm)</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Company Branding &amp; Logo</div>
+        <div class="form-group">
+          <div class="form-label">Brand / Company Name</div>
+          <div class="input-wrap"><input type="text" class="input" id="box-brand-text" value="HASTICKS" style="font-family:var(--font);"></div>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Motto / Tagline</div>
+          <div class="input-wrap"><input type="text" class="input" id="box-motto-text" value="PEEL | STICK | SMILE" style="font-family:var(--font);"></div>
+        </div>
+        <div class="form-group">
+          <div class="form-label">Deck Title</div>
+          <div class="input-wrap"><input type="text" class="input" id="box-label-text" value="52 Custom Playing Cards" style="font-family:var(--font);"></div>
+        </div>
+        
+        <!-- Logo Image Picker -->
+        <div class="form-group">
+          <div class="form-label">Company Logo</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;">
+            <div id="box-logo-preview" style="width:46px;height:46px;border-radius:50%;background:#181018;border:1.5px solid var(--accent);overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);flex-shrink:0;">
+              <img id="box-logo-img" src="hasticks_logo.png" style="width:100%;height:100%;object-fit:cover;" alt="Hasticks Logo">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;flex:1;">
+              <button class="btn btn-secondary btn-sm" onclick="document.getElementById('box-logo-input').click()">Change Logo...</button>
+              <button class="btn btn-ghost btn-sm" onclick="CardApp.resetHasticksLogo()" style="font-size:10px;padding:2px 6px;">Reset to Hasticks</button>
+            </div>
+            <input type="file" id="box-logo-input" accept=".png,.jpg,.jpeg,.webp,image/*" style="display:none" onchange="CardApp.onBoxLogoUpload(event)">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Box Color Theme</div>
+        <div class="color-scheme-grid">
+          <button class="color-scheme-btn active" onclick="CardApp.setBoxScheme('navy')" style="--c1:#0d1b3e;--c2:#e8a838;"><span class="cs-swatch"></span><span class="cs-label">Navy &amp; Gold</span></button>
+          <button class="color-scheme-btn" onclick="CardApp.setBoxScheme('black')" style="--c1:#111;--c2:#e8e8e8;"><span class="cs-swatch"></span><span class="cs-label">Midnight Black</span></button>
+          <button class="color-scheme-btn" onclick="CardApp.setBoxScheme('crimson')" style="--c1:#5c0000;--c2:#e8a838;"><span class="cs-swatch"></span><span class="cs-label">Crimson &amp; Gold</span></button>
+          <button class="color-scheme-btn" onclick="CardApp.setBoxScheme('forest')" style="--c1:#0a2e1a;--c2:#a8e888;"><span class="cs-swatch"></span><span class="cs-label">Forest Green</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Dieline &amp; Packaging Guides</div>
+        <div class="toggles">
+          <div class="toggle-row"><span>Show Cut Lines (Solid)</span><label class="toggle"><input type="checkbox" id="show-box-cut" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Show Score / Crease Lines (Dashed)</span><label class="toggle"><input type="checkbox" id="show-box-crease" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Show Dimension Annotations</span><label class="toggle"><input type="checkbox" id="show-box-dims" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Show Bleed Margins (0.125&#8243;)</span><label class="toggle"><input type="checkbox" id="show-box-bleed" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Animate 3D Box (3D View Only)</span><label class="toggle"><input type="checkbox" id="animate-box" checked><span class="toggle-slider"></span></label></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Packaging Export Actions</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-export btn-full" onclick="CardApp.downloadBoxSheetPDF()" style="font-weight:800;letter-spacing:0.3px;">
+            &#128424; Download 12&times;18&#8243; Box Sheet (PDF)
+          </button>
+          <button class="btn btn-secondary btn-full" onclick="CardApp.downloadFlatDielinePDF()">
+            &#128208; Download Flat Dieline (PDF/PNG)
+          </button>
+          <button class="btn btn-secondary btn-full" onclick="CardApp.downloadMockup()">
+            &#128444; Download 3D Box Render (PNG)
+          </button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="CardApp.goToStep(5)">Proceed to Cards Export &rarr;</button>
+    </div>
+    <!-- PANEL 5: EXPORT -->
+    <div id="cm-panel-5" class="step-panel" style="display:none;">
+      <div class="card">
+        <div class="card-title">Export Settings</div>
+        <div class="form-group"><div class="form-label">Output Resolution</div><select class="select" id="cm-export-dpi"><option value="150">150 DPI &mdash; Draft</option><option value="300" selected>300 DPI &mdash; Print Quality &#9733;</option><option value="600">600 DPI &mdash; Commercial Press</option></select></div>
+        <div class="form-group"><div class="form-label">PDF Mode</div><select class="select" id="cm-export-mode"><option value="duplex" selected>Duplex Print (Fronts &rarr; Backs)</option><option value="fronts">Front Sheets Only</option><option value="backs">Back Sheets Only</option><option value="interleaved">Interleaved (Front&#8321;, Back&#8321;&hellip;)</option></select></div>
+        <div class="form-group"><div class="form-label">Output Filename</div><div class="input-wrap"><input type="text" class="input" id="cm-filename" value="custom_cards_print" style="font-family:var(--font);"></div></div>
+        <div class="toggles">
+          <div class="toggle-row"><span>Crop marks &amp; cut lines</span><label class="toggle"><input type="checkbox" id="cm-crop-marks" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>Bleed zone indicators</span><label class="toggle"><input type="checkbox" id="cm-bleed-marks" checked><span class="toggle-slider"></span></label></div>
+          <div class="toggle-row"><span>CMYK OutputIntent (SWOP v2)</span><label class="toggle"><input type="checkbox" id="cm-cmyk" checked><span class="toggle-slider"></span></label></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Export Summary</div><div id="cm-export-summary" class="detail-grid"></div></div>
+      <button class="btn btn-export btn-full" onclick="CardApp.exportPDF()" id="cm-export-btn">&#128424; Generate Print-Ready PDF</button>
+      <div class="info-box"><span class="info-icon">&#8505;</span><span>Duplex output: All front sheets first, then all back sheets. Perfect front-to-back registration. Crop marks and bleed zones ensure accurate trimming.</span></div>
+    </div>
+  </aside>
+  <main class="main-content">
+    <div class="preview-toolbar">
+      <div id="cm-toolbar-title" class="toolbar-title">Select your deck type to begin</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div id="cm-preview-chips" class="preview-chips"></div>
+        <button class="btn btn-secondary btn-sm" onclick="CardApp.goToStep(Math.max(1, CardApp.currentStep - 1))" id="cm-btn-back">&#8592; Back</button>
+        <button class="btn btn-primary btn-sm" onclick="CardApp.goToStep(Math.min(5, CardApp.currentStep + 1))" id="cm-btn-next">Next &rarr;</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="cm-canvas-wrap">
+      <div id="cm-layout-preview" class="cm-preview-section">
+        <div class="cm-preview-placeholder" id="cm-placeholder">
+          <div class="placeholder-icon">&#127183;</div>
+          <div class="placeholder-title">Card Designer</div>
+          <div class="placeholder-sub">Select a deck type and upload your images.<br>A real-time preview of your imposed card sheets will appear here.</div>
+        </div>
+        <canvas id="cm-sheet-canvas" style="display:none;"></canvas>
+      </div>
+      <div id="cm-back-preview-main" class="cm-preview-section" style="display:none;">
+        <div class="cm-back-showcase">
+          <div class="cm-cards-fan" id="cm-cards-fan">
+            <div class="fan-card fan-card-1" id="fan-card-1"></div>
+            <div class="fan-card fan-card-2" id="fan-card-2"></div>
+            <div class="fan-card fan-card-3" id="fan-card-3"></div>
+            <div class="fan-card fan-card-4" id="fan-card-4"></div>
+            <div class="fan-card fan-card-5" id="fan-card-5"></div>
+          </div>
+          <div class="cm-back-label"><div class="cm-back-label-title">Uniform Card Back Design</div><div class="cm-back-label-sub">Applied to all card backs</div></div>
+        </div>
+      </div>
+      <div id="cm-mockup-preview" class="cm-preview-section" style="display:none; flex-direction:column; align-items:center; gap:12px; width:100%; height:100%;">
+        <!-- View Switcher Tabs -->
+        <div class="sheet-preview-tabs" style="margin-top:4px;">
+          <button class="sheet-tab active" id="box-view-3d" onclick="CardApp.setBoxView('3d')">&#129482; 3D ASSEMBLED BOX</button>
+          <button class="sheet-tab" id="box-view-dieline" onclick="CardApp.setBoxView('dieline')">&#128208; FLAT DIELINE (UNFOLDED NET)</button>
+          <button class="sheet-tab" id="box-view-sheet" onclick="CardApp.setBoxView('sheet')">&#128424; 12&times;18&#8243; PRINT SHEET (2 UP)</button>
+        </div>
+
+        <div class="mockup-stage" id="mockup-stage" style="flex:1; width:100%; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;">
+          <canvas id="mockup-canvas" width="1200" height="800" style="max-width:96%; max-height:92%; object-fit:contain; border-radius:8px; box-shadow:0 0 0 1px rgba(255,255,255,0.06), 0 16px 48px rgba(0,0,0,0.7);"></canvas>
+        </div>
+
+        <!-- Floating Legend & Info Bar -->
+        <div id="box-view-legend" style="display:flex; align-items:center; gap:16px; font-size:11px; color:var(--text-muted); background:var(--surface-2); padding:6px 16px; border-radius:20px; border:1px solid var(--border); margin-bottom:6px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:14px;height:2px;background:#e84040;display:inline-block;"></span> Solid Line: Cut</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:14px;height:2px;border-top:2px dashed #40a0e8;display:inline-block;"></span> Dashed Line: Crease / Fold</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;background:rgba(232,168,56,0.25);border:1px solid #e8a838;display:inline-block;border-radius:2px;"></span> Glue Tab</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="color:var(--accent);font-weight:700;">2.55&#8243; &times; 3.55&#8243; &times; 0.75&#8243;</span> (52 Cards)</span>
+        </div>
+      </div>
+      <div id="cm-sheet-preview" class="cm-preview-section" style="display:none;">
+        <div class="sheet-preview-wrap">
+          <div class="sheet-preview-tabs">
+            <button class="sheet-tab active" id="sheet-tab-front" onclick="CardApp.previewSheetSide('front')">&#9635; FRONT SHEETS</button>
+            <button class="sheet-tab" id="sheet-tab-back" onclick="CardApp.previewSheetSide('back')">&#9672; BACK SHEETS</button>
+          </div>
+          <canvas id="cm-print-canvas" style="max-width:100%; border-radius:6px; box-shadow:0 0 0 1px rgba(255,255,255,0.06), 0 12px 40px rgba(0,0,0,0.7);"></canvas>
+          <div class="sheet-nav-row">
+            <button class="btn-nav" id="cm-sheet-prev" onclick="CardApp.prevSheet()">&lsaquo;</button>
+            <span id="cm-sheet-label" style="font-size:12px;color:var(--text-muted);">Sheet 1 of &mdash;</span>
+            <button class="btn-nav" id="cm-sheet-next" onclick="CardApp.nextSheet()">&rsaquo;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat"><div class="stat-label">Deck Type</div><div class="stat-value" id="cm-stat-deck">&mdash;</div></div>
+      <div class="stat"><div class="stat-label">Cards</div><div class="stat-value" id="cm-stat-cards">&mdash;</div></div>
+      <div class="stat"><div class="stat-label">Faces Uploaded</div><div class="stat-value" id="cm-stat-faces">&mdash;</div></div>
+      <div class="stat"><div class="stat-label">Grid</div><div class="stat-value" id="cm-stat-grid">&mdash;</div></div>
+      <div class="stat"><div class="stat-label">Print Sheets</div><div class="stat-value" id="cm-stat-sheets">&mdash;</div></div>
+      <div class="stat" style="margin-left:auto;"><div class="stat-label">Sheet Size</div><div class="stat-value" id="cm-stat-sheet-size">&mdash;</div></div>
+    </div>
+  </main>
+</div>
+<div class="progress-overlay" id="cm-progress-overlay">
+  <div class="progress-box">
+    <div class="progress-spinner"></div>
+    <div class="progress-text" id="cm-progress-text">Processing&hellip;</div>
+    <div class="progress-sub" id="cm-progress-sub">Please wait</div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="cm-progress-bar" style="width:0%"></div></div>
+  </div>
+</div>
+<div class="cm-modal-overlay" id="cm-card-modal" style="display:none;" onclick="CardApp.closeCardModal(event)">
+  <div class="cm-modal-box">
+    <button class="cm-modal-close" onclick="CardApp.closeCardModal()">&#10005;</button>
+    <div class="cm-modal-title" id="cm-modal-title">Card Preview</div>
+    <div class="cm-modal-body" id="cm-modal-body"></div>
+  </div>
+</div>
+<!-- Export Result & Download Modal -->
+<div class="cm-modal-overlay" id="cm-export-modal" style="display:none;" onclick="CardApp.closeExportModal(event)">
+  <div class="cm-modal-box cm-export-modal-box">
+    <button class="cm-modal-close" onclick="CardApp.closeExportModal()">&#10005;</button>
+    <div class="cm-export-modal-header">
+      <div class="cm-export-icon" id="cm-export-modal-icon">&#128196;</div>
+      <div>
+        <div class="cm-modal-title" id="cm-export-modal-title" style="margin-bottom:2px;">File Ready!</div>
+        <div class="cm-export-modal-sub" id="cm-export-modal-sub">Your file is ready to save or view</div>
+      </div>
+    </div>
+    <div class="cm-export-modal-content" id="cm-export-modal-content"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="card-maker.js"></script>
+</body>
+</html>

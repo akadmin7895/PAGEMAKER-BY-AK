@@ -1,0 +1,92 @@
+/* PDF to Duplex Magazine TIFF */
+.mt-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.mt-pill {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.16s ease;
+}
+
+.mt-pill:hover { border-color: var(--orange); }
+.mt-pill.active {
+  border-color: var(--orange);
+  background: rgba(232, 112, 64, 0.16);
+  color: #ffbe98;
+}
+
+.mt-spread-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  width: 100%;
+  max-width: 1100px;
+  padding: 16px;
+  margin: auto;
+  box-sizing: border-box;
+}
+
+.mt-spread-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  min-width: 0;
+}
+
+.mt-spread-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mt-side-tag {
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.mt-side-tag.front {
+  background: rgba(46, 203, 113, 0.16);
+  color: #6ee7a0;
+  border: 1px solid rgba(46, 203, 113, 0.35);
+}
+
+.mt-side-tag.back {
+  background: rgba(92, 156, 237, 0.16);
+  color: #9ac5ff;
+  border: 1px solid rgba(92, 156, 237, 0.35);
+}
+
+.mt-spread-canvas {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+}
+
+@media (max-width: 960px) {
+  .mt-spread-pair {
+    grid-template-columns: 1fr;
+  }
+}

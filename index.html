@@ -3,403 +3,106 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PageMaker by AK — Pre-Press Imposition Engine</title>
-  <meta name="description" content="Professional pre-press imposition engine for CMYK duplex print. Automatic cut & stack layout with crop marks, punch guides, and print-ready PDF export. Works offline.">
-  <meta name="keywords" content="pre-press, imposition, CMYK, duplex print, crop marks, print layout, PDF export, Hasticks">
+  <title>PageMaker by AK — Modular Print &amp; Imposition Studio</title>
+  <meta name="description" content="Modular multi-tool Print & Imposition Studio: Polaroid Maker, Deck/UNO Maker, Magazine Imposition, Universal File & CMYK/TIFF Converter, Booklet Imposer, and Pipeline Builder.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tools/polaroid-maker/style.css">
+  <link rel="stylesheet" href="tools/deck-maker/style.css">
+  <link rel="stylesheet" href="tools/magazine-imposer/style.css">
+  <link rel="stylesheet" href="tools/file-color-converter/style.css">
+  <link rel="stylesheet" href="tools/booklet-imposer/style.css">
+  <link rel="stylesheet" href="tools/magazine-tiff/style.css">
+  <link rel="stylesheet" href="tools/pipeline-builder/style.css">
 </head>
 <body>
 
-<!-- ── HEADER ─────────────────────────────────────────────── -->
+<!-- ── STUDIO HEADER ─────────────────────────────────────────── -->
 <header class="header">
   <div class="header-brand">
-    <div class="header-logo">PK</div>
+    <div class="header-logo" style="background: linear-gradient(135deg, #e87040 0%, #e8a838 100%);">PM</div>
     <div>
       <div class="header-title">PageMaker <span>by AK</span></div>
-      <div class="header-sub">Pre-Press Imposition Engine</div>
+      <div class="header-sub" id="studio-active-tool-label">Modular Print &amp; Imposition Studio</div>
     </div>
-    <span class="header-badge">v1.0</span>
+    <span class="header-badge">Studio v2.0</span>
   </div>
   <div class="header-meta">
-    <span class="offline-badge" id="lib-status" title="Libraries loaded">⚙ Loading…</span>
-    <span id="page-count-header" class="header-page-count"></span>
+    <span class="studio-memory-pill" id="studio-memory-pill"></span>
+    <span class="offline-badge" id="studio-lib-status">&#9881; Loading&hellip;</span>
   </div>
 </header>
 
-<!-- ── APP LAYOUT ─────────────────────────────────────────── -->
-<div class="app-layout">
+<!-- ── STUDIO SHELL ──────────────────────────────────────────── -->
+<div class="studio-shell">
+  <aside class="studio-rail">
+    <div class="studio-rail-title">Print Tools</div>
+    <nav class="studio-tool-nav" id="studio-tool-nav"></nav>
 
-  <!-- ── SIDEBAR ────────────────────────────────────────────── -->
-  <aside class="sidebar" id="sidebar">
-
-    <!-- Step Navigation -->
-    <nav class="step-nav">
-      <button class="step-item active" onclick="App.goToStep(1)" id="step-btn-1">
-        <span class="step-num">1</span>
-        <span class="step-label">Upload Files</span>
-        <span class="step-check">✓</span>
-      </button>
-      <button class="step-item" onclick="App.goToStep(2)" id="step-btn-2">
-        <span class="step-num">2</span>
-        <span class="step-label">Configure</span>
-        <span class="step-check">✓</span>
-      </button>
-      <button class="step-item" onclick="App.goToStep(3)" id="step-btn-3">
-        <span class="step-num">3</span>
-        <span class="step-label">Preview</span>
-        <span class="step-check">✓</span>
-      </button>
-      <button class="step-item" onclick="App.goToStep(4)" id="step-btn-4">
-        <span class="step-num">4</span>
-        <span class="step-label">Export PDF</span>
-        <span class="step-check">✓</span>
-      </button>
-    </nav>
-
-    <!-- ── PANEL 1: UPLOAD ──────────────────────────────────── -->
-    <div id="panel-1" class="step-panel">
-
-      <div class="card">
-        <div class="card-title">Upload Source Files</div>
-        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
-          <span class="drop-icon">📂</span>
-          <div class="drop-title">Drop files here</div>
-          <div class="drop-subtitle">PNG sequence (auto-sorted) or<br>multi-page PDF</div>
-          <div class="drop-formats">
-            <span class="format-chip">PNG</span>
-            <span class="format-chip">JPG</span>
-            <span class="format-chip">PDF</span>
-          </div>
-        </div>
-        <input type="file" id="file-input" multiple
-          accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
-          style="display:none" onchange="App.onFileInput(event)">
-
-        <div id="pages-summary" style="display:none;margin-top:12px;">
-          <div class="pages-header">
-            <span class="pages-count" id="pages-count-label">0 pages</span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-secondary btn-sm" onclick="document.getElementById('file-input').click()">+ Add</button>
-              <button class="btn btn-ghost btn-sm" onclick="App.clearPages()">Clear</button>
-            </div>
-          </div>
-          <div class="pages-grid" id="pages-grid"></div>
-        </div>
-      </div>
-
-      <!-- Hasticks Reserved Panel -->
-      <div class="hasticks-panel" id="hasticks-panel">
-        <div class="hasticks-header">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:14px;">★</span>
-            <span class="hasticks-title">Hasticks Marketing Page</span>
-          </div>
-          <span class="locked-badge">LOCKED SLOT</span>
-        </div>
-        <div class="hasticks-preview-wrap">
-          <canvas id="hasticks-thumb" class="hasticks-thumb-canvas"></canvas>
-        </div>
-        <div class="hasticks-desc">
-          Auto-appended as the <strong>inner back cover</strong> of every job.<br>
-          Reserved for Hasticks custom sticker promotion.
-        </div>
-        <button class="btn btn-secondary btn-full" onclick="document.getElementById('hasticks-input').click()" style="margin-top:10px;font-size:12px;">
-          🖼 Replace with Custom Design
-        </button>
-        <button class="btn btn-ghost btn-full" id="hasticks-reset-btn" onclick="App.resetHasticks()" style="font-size:11px;display:none;">↺ Restore Default Design</button>
-        <input type="file" id="hasticks-input" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="App.onHasticksInput(event)">
-      </div>
-
-      <div class="info-box">
-        <span class="info-icon">ℹ</span>
-        <span>PNGs are sorted by filename naturally (001.png → 002.png). For PDFs, all pages are extracted in reading order.</span>
-      </div>
-
-      <button class="btn btn-primary btn-full" onclick="App.goToStep(2)" id="btn-to-step2" disabled>
-        Configure Layout →
-      </button>
+    <div style="margin-top:auto; padding:8px 6px; border-top:1px solid var(--border); font-size:10px; color:var(--text-muted); line-height:1.4;">
+      <strong style="color:var(--text);">Modular Plugin Architecture</strong><br>
+      All tools share standardized I/O payloads and can chain in the Pipeline Builder.
     </div>
-
-    <!-- ── PANEL 2: CONFIGURE ───────────────────────────────── -->
-    <div id="panel-2" class="step-panel" style="display:none;">
-
-      <div class="card">
-        <div class="card-title">Size Preset</div>
-        <select class="select" onchange="App.applyPreset(this.value)">
-          <option value="">— Custom —</option>
-          <optgroup label="4×6 Page">
-            <option value="4x6_12x18">4×6" on 12×18" (3×2 grid)</option>
-            <option value="4x6_13x19">4×6" on 13×19" (3×2 grid)</option>
-          </optgroup>
-          <optgroup label="4.5×6 Page (16 per sheet)">
-            <option value="4.5x6_12x18">4.5×6" on 12×18" (2×4 grid, 16 pgs)</option>
-          </optgroup>
-          <optgroup label="5.5×8.5 Page">
-            <option value="5.5x8.5_11x17">5.5×8.5" on 11×17" (2×1 grid)</option>
-            <option value="5.5x8.5_12x18">5.5×8.5" on 12×18" (2×2 grid)</option>
-          </optgroup>
-          <optgroup label="Small Cards">
-            <option value="3x5_12x18">3×5" on 12×18" (4×3 grid)</option>
-            <option value="2.5x3.5_12x18">2.5×3.5" on 12×18" (5×4 grid)</option>
-          </optgroup>
-        </select>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Page & Sheet Size</div>
-        <div class="form-group">
-          <div class="form-label">Target Page Size</div>
-          <div class="form-row">
-            <div class="input-wrap"><input type="number" class="input" id="page-w" value="4" min="0.5" max="20" step="0.25"><span class="input-unit">W"</span></div>
-            <div class="input-wrap"><input type="number" class="input" id="page-h" value="6" min="0.5" max="30" step="0.25"><span class="input-unit">H"</span></div>
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="form-label">Master Sheet Size</div>
-          <div class="form-row">
-            <div class="input-wrap"><input type="number" class="input" id="sheet-w" value="12" min="4" max="48" step="0.25"><span class="input-unit">W"</span></div>
-            <div class="input-wrap"><input type="number" class="input" id="sheet-h" value="18" min="4" max="60" step="0.25"><span class="input-unit">H"</span></div>
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="form-label">Bleed per Page</div>
-          <div class="input-wrap"><input type="number" class="input" id="bleed" value="0.125" min="0" max="0.5" step="0.0625"><span class="input-unit">inches</span></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Print Options</div>
-        <div class="form-group">
-          <div class="form-label">Binding Edge</div>
-          <select class="select" id="binding-edge">
-            <option value="left" selected>Left (Standard / LTR)</option>
-            <option value="right">Right (Japanese / RTL)</option>
-            <option value="top">Top (Calendar style)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <div class="form-label">Duplex Flip Axis</div>
-          <select class="select" id="flip-axis" disabled title="Long Edge locked per spec">
-            <option value="long" selected>Long Edge — Portrait Flip ★ (Locked)</option>
-            <option value="short">Short Edge — Landscape Flip</option>
-          </select>
-        </div>
-        <div class="toggles">
-          <div class="toggle-row"><span>Show bleed area</span><label class="toggle"><input type="checkbox" id="show-bleed" checked><span class="toggle-slider"></span></label></div>
-          <div class="toggle-row"><span>Show crop marks</span><label class="toggle"><input type="checkbox" id="show-marks" checked><span class="toggle-slider"></span></label></div>
-          <div class="toggle-row"><span>Show punch guides</span><label class="toggle"><input type="checkbox" id="show-punch" checked><span class="toggle-slider"></span></label></div>
-          <div class="toggle-row"><span>Show page numbers</span><label class="toggle"><input type="checkbox" id="show-nums" checked><span class="toggle-slider"></span></label></div>
-        </div>
-      </div>
-
-      <!-- Grid Info -->
-      <div class="card" id="grid-info-card">
-        <div class="card-title">Calculated Grid</div>
-        <div id="grid-stats"></div>
-      </div>
-
-      <div class="info-box warning">
-        <span class="info-icon">⚠</span>
-        <span><strong>CMYK Output:</strong> PDF carries U.S. Web Coated (SWOP) v2 OutputIntent. Ink separation is handled by your RIP or printer driver — standard PDF/X delivery practice.</span>
-      </div>
-
-      <button class="btn btn-primary btn-full" onclick="App.goToStep(3)">Preview Imposition →</button>
-    </div>
-
-    <!-- ── PANEL 3: PREVIEW ─────────────────────────────────── -->
-    <div id="panel-3" class="step-panel" style="display:none;">
-
-      <div class="card">
-        <div class="card-title">Sheet Navigation</div>
-        <div class="nav-wrap">
-          <div style="display:flex;align-items:center;gap:8px;justify-content:center;">
-            <button class="btn-nav" id="btn-prev" onclick="App.prevSide()" title="Previous">‹</button>
-            <div style="text-align:center;">
-              <div id="side-chip" class="side-chip front">FRONT</div>
-              <div id="nav-label" style="font-size:11px;color:var(--text-muted);margin-top:4px;">Sheet 1 of 1</div>
-            </div>
-            <button class="btn-nav" id="btn-next" onclick="App.nextSide()" title="Next">›</button>
-          </div>
-          <button class="btn btn-secondary btn-full" onclick="App.toggleSide()" id="flip-btn" style="margin-top:10px;font-size:12px;">
-            ↩ Flip to Back Side
-          </button>
-        </div>
-      </div>
-
-      <div class="card" id="sheet-detail-card">
-        <div class="card-title">Sheet Details</div>
-        <div id="sheet-details" class="detail-grid"></div>
-      </div>
-
-      <button class="btn btn-primary btn-full" onclick="App.goToStep(4)">Proceed to Export →</button>
-    </div>
-
-    <!-- ── PANEL 4: EXPORT ──────────────────────────────────── -->
-    <div id="panel-4" class="step-panel" style="display:none;">
-
-      <div class="card">
-        <div class="card-title">Export Settings</div>
-        <div class="form-group">
-          <div class="form-label">Output Resolution</div>
-          <select class="select" id="export-dpi">
-            <option value="150">150 DPI — Draft / Quick Preview</option>
-            <option value="200">200 DPI — Good Quality</option>
-            <option value="300" selected>300 DPI — Print Quality ★</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <div class="form-label">PDF Page Order</div>
-          <select class="select" id="page-order">
-            <option value="fronts_backs" selected>All Fronts → All Backs (Recommended)</option>
-            <option value="interleaved">Interleaved (Front₁, Back₁, Front₂…)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <div class="form-label">Output Filename</div>
-          <div class="input-wrap"><input type="text" class="input" id="export-filename" value="imposition_print" style="font-family:var(--font);"></div>
-        </div>
-        <div class="toggles">
-          <div class="toggle-row"><span>CMYK OutputIntent (SWOP v2)</span><label class="toggle"><input type="checkbox" id="cmyk-intent" checked><span class="toggle-slider"></span></label></div>
-          <div class="toggle-row"><span>Vector crop marks in PDF</span><label class="toggle"><input type="checkbox" id="vector-marks" checked><span class="toggle-slider"></span></label></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Export Summary</div>
-        <div id="export-summary" class="detail-grid"></div>
-      </div>
-
-      <button class="btn btn-export btn-full" onclick="App.exportPDF()" id="export-btn">
-        🖨 Generate Print-Ready PDF
-      </button>
-
-      <div class="info-box">
-        <span class="info-icon">ℹ</span>
-        <span>Output order: All front sides first, then all back sides — ready to feed directly into your duplex printer.</span>
-      </div>
-    </div>
-
   </aside>
 
-  <!-- ── MAIN CONTENT (always shows preview) ─────────────────── -->
-  <main class="main-content">
-
-    <div class="preview-toolbar">
-      <div id="toolbar-title" class="toolbar-title">Upload files to begin</div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div id="preview-chips" class="preview-chips"></div>
-        <button class="btn btn-mag btn-sm" onclick="App.openMagazine()" id="btn-magazine" disabled title="Virtual book preview in reading order">📖 Magazine Preview</button>
-        <button class="btn btn-secondary btn-sm" onclick="App.goToStep(Math.max(1, App.currentStep - 1))" id="btn-back-nav">← Back</button>
-        <button class="btn btn-primary btn-sm" onclick="App.goToStep(Math.min(4, App.currentStep + 1))" id="btn-next-nav" disabled>Next →</button>
-      </div>
-    </div>
-
-    <div class="canvas-wrap" id="canvas-wrap">
-      <div id="preview-placeholder" class="preview-placeholder">
-        <div class="placeholder-icon">🖨</div>
-        <div class="placeholder-title">No Pages Loaded</div>
-        <div class="placeholder-sub">Upload a PNG sequence or multi-page PDF.<br>Your imposed sheet preview will appear here.</div>
-      </div>
-      <canvas id="preview-canvas" style="display:none;"></canvas>
-    </div>
-
-    <div class="stats-bar">
-      <div class="stat"><div class="stat-label">Pages</div><div class="stat-value" id="stat-pages">—</div></div>
-      <div class="stat"><div class="stat-label">Grid</div><div class="stat-value" id="stat-grid">—</div></div>
-      <div class="stat"><div class="stat-label">Per Sheet</div><div class="stat-value" id="stat-pps">—</div></div>
-      <div class="stat"><div class="stat-label">Sheets</div><div class="stat-value" id="stat-sheets">—</div></div>
-      <div class="stat"><div class="stat-label">PDF Pages</div><div class="stat-value" id="stat-pdf-pages">—</div></div>
-      <div class="stat" style="margin-left:auto;"><div class="stat-label">Viewing</div><div class="stat-value" id="stat-viewing">—</div></div>
-    </div>
-
-  </main>
+  <main class="studio-viewport" id="studio-viewport"></main>
 </div>
 
-<!-- ── PROGRESS OVERLAY ────────────────────────────────────── -->
-<div class="progress-overlay" id="progress-overlay">
+<!-- ── SHARED EXPORT RESULT MODAL ────────────────────────────── -->
+<div class="cm-modal-overlay" id="studio-export-modal" style="display:none;" onclick="StudioShell.closeExportModal(event)">
+  <div class="cm-modal-box cm-export-modal-box">
+    <button class="cm-modal-close" onclick="StudioShell.closeExportModal()">&#10005;</button>
+    <div class="cm-export-modal-header">
+      <div class="cm-export-icon">&#128196;</div>
+      <div>
+        <div class="cm-modal-title" id="studio-export-title" style="margin-bottom:2px;">File Ready!</div>
+        <div class="cm-export-modal-sub" id="studio-export-sub">Exported and stored in Studio memory</div>
+      </div>
+    </div>
+    <div class="cm-export-modal-content" id="studio-export-content"></div>
+  </div>
+</div>
+
+<!-- ── SHARED PROGRESS OVERLAY ───────────────────────────────── -->
+<div class="progress-overlay" id="studio-progress-overlay" style="display:none;">
   <div class="progress-box">
     <div class="progress-spinner"></div>
-    <div class="progress-text" id="progress-text">Processing…</div>
-    <div class="progress-sub" id="progress-sub">Please wait</div>
+    <div class="progress-text" id="studio-progress-text">Processing&hellip;</div>
+    <div class="progress-sub" id="studio-progress-sub">Please wait</div>
     <div class="progress-bar-wrap">
-      <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+      <div class="progress-bar-fill" id="studio-progress-bar" style="width:0%"></div>
     </div>
   </div>
 </div>
 
-<!-- ── MAGAZINE PREVIEW MODAL ────────────────────────────────── -->
-<div class="mag-overlay" id="mag-overlay" style="display:none;" onclick="App._magOverlayClick(event)">
-
-  <!-- Close button -->
-  <button class="mag-close" id="mag-close" onclick="App.closeMagazine()" title="Close (Esc)">✕</button>
-
-  <!-- Top info bar -->
-  <div class="mag-topbar">
-    <div class="mag-topbar-title">📖 Magazine Preview</div>
-    <div class="mag-topbar-sub" id="mag-page-label">Page — of —</div>
-  </div>
-
-  <!-- Main book stage -->
-  <div class="mag-stage">
-
-    <!-- Prev button -->
-    <button class="mag-nav-btn mag-nav-prev" id="mag-prev" onclick="App.magPrevSpread()" title="Previous spread (←)">&#8249;</button>
-
-    <!-- Book (left + right pages) -->
-    <div class="mag-book" id="mag-book">
-
-      <!-- Flip animation card (used for the turning leaf effect) -->
-      <div class="mag-flip-card" id="mag-flip-card">
-        <div class="mag-flip-front">
-          <canvas class="mag-flip-canvas" id="mag-flip-canvas-front"></canvas>
-        </div>
-        <div class="mag-flip-back">
-          <canvas class="mag-flip-canvas" id="mag-flip-canvas-back"></canvas>
-        </div>
-      </div>
-
-      <!-- Left page -->
-      <div class="mag-page mag-page-left" id="mag-page-left">
-        <div class="mag-page-inner">
-          <canvas class="mag-page-canvas" id="mag-canvas-left"></canvas>
-          <div class="mag-page-num" id="mag-num-left"></div>
-          <div class="mag-page-shadow-left"></div>
-        </div>
-      </div>
-
-      <!-- Spine -->
-      <div class="mag-spine"></div>
-
-      <!-- Right page -->
-      <div class="mag-page mag-page-right" id="mag-page-right">
-        <div class="mag-page-inner">
-          <canvas class="mag-page-canvas" id="mag-canvas-right"></canvas>
-          <div class="mag-page-num" id="mag-num-right"></div>
-          <div class="mag-page-shadow-right"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Next button -->
-    <button class="mag-nav-btn mag-nav-next" id="mag-next" onclick="App.magNextSpread()" title="Next spread (→)">&#8250;</button>
-
-  </div>
-
-  <!-- Filmstrip -->
-  <div class="mag-filmstrip-wrap">
-    <div class="mag-filmstrip" id="mag-filmstrip"></div>
-  </div>
-
-</div>
-
-<!-- ── SCRIPTS ─────────────────────────────────────────────── -->
-<!-- PDF.js: loaded without integrity check (hash was causing block) -->
+<!-- ── LIBRARIES ─────────────────────────────────────────────── -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<!-- pdf-lib for PDF generation -->
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="app.js"></script>
+
+<!-- ── CORE MODULES ──────────────────────────────────────────── -->
+<script src="core/contracts.js"></script>
+<script src="core/registry.js"></script>
+<script src="core/color-utils.js"></script>
+<script src="core/tiff-encoder.js"></script>
+<script src="core/zip-encoder.js"></script>
+<script src="core/pdf-utils.js"></script>
+<script src="core/studio-shell.js"></script>
+
+<!-- ── TOOL MODULES ──────────────────────────────────────────── -->
+<script src="tools/polaroid-maker/index.js"></script>
+<script src="tools/deck-maker/index.js"></script>
+<script src="tools/magazine-imposer/index.js"></script>
+<script src="tools/file-color-converter/index.js"></script>
+<script src="tools/booklet-imposer/index.js"></script>
+<script src="tools/magazine-tiff/index.js"></script>
+<script src="tools/pipeline-builder/index.js"></script>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    window.StudioShell.init();
+  });
+</script>
 </body>
 </html>

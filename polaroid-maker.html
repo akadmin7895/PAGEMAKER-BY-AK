@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Polaroid Maker — PageMaker by AK</title>
+  <meta name="description" content="Pre-press imposition engine for automatic Polaroid formatting, multi-photo gang-run layout on 12x18, 13x19 or custom sheets with crop, skew, rotate, and 300 DPI print-ready PDF export.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="polaroid-maker.css">
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-brand">
+    <div class="header-logo" style="background: linear-gradient(135deg, #e87040 0%, #e8a838 100%);">PM</div>
+    <div>
+      <div class="header-title">PageMaker <span>by AK</span></div>
+      <div class="header-sub">Multi-Polaroid Imposition &amp; Auto-Framing Engine</div>
+    </div>
+    <span class="header-badge" style="background: rgba(232, 112, 64, 0.2); color: #ffaa7a; border-color: rgba(232, 112, 64, 0.4);">📸 Polaroid Maker</span>
+  </div>
+  <div class="header-meta">
+    <div class="pm-nav-group">
+      <a href="index.html" class="cm-nav-link" title="Pre-Press Duplex Imposition Engine">📑 Imposition Engine</a>
+      <a href="card-maker.html" class="cm-nav-link" title="Custom Playing Card &amp; UNO Card Designer">🃏 Card Maker</a>
+    </div>
+    <span class="offline-badge" id="lib-status">&#9881; Loading&hellip;</span>
+    <span id="sheet-count-header" class="header-page-count">0 Sheets</span>
+  </div>
+</header>
+
+<!-- ── APP LAYOUT ─────────────────────────────────────────── -->
+<div class="app-layout">
+
+  <!-- ── SIDEBAR ────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+
+    <div class="polaroid-rainbow-bar"></div>
+
+    <!-- Step Navigation -->
+    <nav class="step-nav">
+      <button class="step-item active" onclick="PolaroidApp.goToStep(1)" id="step-btn-1">
+        <span class="step-num">1</span>
+        <span class="step-label">Upload Photos</span>
+        <span class="step-check">&#10003;</span>
+      </button>
+      <button class="step-item" onclick="PolaroidApp.goToStep(2)" id="step-btn-2">
+        <span class="step-num">2</span>
+        <span class="step-label">Polaroid Style</span>
+        <span class="step-check">&#10003;</span>
+      </button>
+      <button class="step-item" onclick="PolaroidApp.goToStep(3)" id="step-btn-3">
+        <span class="step-num">3</span>
+        <span class="step-label">Sheet Layout</span>
+        <span class="step-check">&#10003;</span>
+      </button>
+      <button class="step-item" onclick="PolaroidApp.goToStep(4)" id="step-btn-4">
+        <span class="step-num">4</span>
+        <span class="step-label">Preview &amp; Export</span>
+        <span class="step-check">&#10003;</span>
+      </button>
+    </nav>
+
+    <!-- ── PANEL 1: UPLOAD ──────────────────────────────────── -->
+    <div id="panel-1" class="step-panel">
+      <div class="card">
+        <div class="card-title">Upload Photos</div>
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('photo-input').click()">
+          <span class="drop-icon">&#128247;</span>
+          <div class="drop-title">Drop Normal Photos Here</div>
+          <div class="drop-subtitle">Auto-fitted into classic Polaroid frames<br>Landscape, portrait, square or panoramic</div>
+          <div class="drop-formats">
+            <span class="format-chip">JPG</span>
+            <span class="format-chip">PNG</span>
+            <span class="format-chip">WEBP</span>
+          </div>
+        </div>
+        <input type="file" id="photo-input" multiple
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+          style="display:none" onchange="PolaroidApp.onPhotoInput(event)">
+
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button class="btn btn-secondary btn-full" onclick="PolaroidApp.loadSamplePhotos()" style="font-size:11.5px;">
+            &#10024; Load Sample Photos
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="PolaroidApp.clearPhotos()" id="btn-clear-photos" style="display:none;">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Uploaded Photos Gallery -->
+      <div class="card" id="card-photo-gallery" style="display:none;">
+        <div class="photo-list-header">
+          <div class="card-title" style="margin:0;">
+            Uploaded Photos (<span id="photo-count-label">0</span>)
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">
+            + Add More
+          </button>
+        </div>
+        <div class="photo-gallery" id="photo-gallery"></div>
+      </div>
+
+      <div class="info-box">
+        <span class="info-icon">&#8505;</span>
+        <span>Any normal rectangular photo will automatically be centered and cropped into the iconic Polaroid photo frame. You can fine-tune crop, zoom, skew, and rotation anytime.</span>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="PolaroidApp.goToStep(2)" id="btn-to-step2" disabled>
+        Configure Polaroid Style &rarr;
+      </button>
+    </div>
+
+    <!-- ── PANEL 2: POLAROID STYLE & FORMAT ─────────────────── -->
+    <div id="panel-2" class="step-panel" style="display:none;">
+
+      <div class="card">
+        <div class="card-title">Polaroid Format Preset</div>
+        <div class="format-grid">
+          <button class="format-btn active" id="fmt-600" onclick="PolaroidApp.setFormat('600')">
+            <div class="format-icon">&#128248;</div>
+            <div class="format-name">Polaroid 600 / i-Type</div>
+            <div class="format-sub">Classic Square Photo</div>
+            <div class="format-dim">3.50 &times; 4.25&#8243;</div>
+          </button>
+
+          <button class="format-btn" id="fmt-instax-mini" onclick="PolaroidApp.setFormat('instax-mini')">
+            <div class="format-icon">&#128241;</div>
+            <div class="format-name">Instax Mini</div>
+            <div class="format-sub">Wallet / Pocket Size</div>
+            <div class="format-dim">2.13 &times; 3.39&#8243;</div>
+          </button>
+
+          <button class="format-btn" id="fmt-instax-square" onclick="PolaroidApp.setFormat('instax-square')">
+            <div class="format-icon">&#9635;</div>
+            <div class="format-name">Instax Square</div>
+            <div class="format-sub">1:1 Square Frame</div>
+            <div class="format-dim">2.83 &times; 3.39&#8243;</div>
+          </button>
+
+          <button class="format-btn" id="fmt-instax-wide" onclick="PolaroidApp.setFormat('instax-wide')">
+            <div class="format-icon">&#127956;</div>
+            <div class="format-name">Instax Wide</div>
+            <div class="format-sub">Landscape Wide Film</div>
+            <div class="format-dim">4.25 &times; 3.39&#8243;</div>
+          </button>
+
+          <button class="format-btn" id="fmt-go" onclick="PolaroidApp.setFormat('go')">
+            <div class="format-icon">&#128092;</div>
+            <div class="format-name">Polaroid Go</div>
+            <div class="format-sub">Mini Vintage Film</div>
+            <div class="format-dim">2.12 &times; 2.62&#8243;</div>
+          </button>
+
+          <button class="format-btn" id="fmt-custom" onclick="PolaroidApp.setFormat('custom')">
+            <div class="format-icon">&#9881;</div>
+            <div class="format-name">Custom Size</div>
+            <div class="format-sub">Custom Dimensions</div>
+            <div class="format-dim">Editable &rarr;</div>
+          </button>
+        </div>
+
+        <!-- Custom Polaroid Dimensions (Hidden unless custom selected) -->
+        <div id="custom-format-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Card Width (in)</label>
+              <input type="number" class="input" id="custom-card-w" value="3.5" min="1" max="10" step="0.05" onchange="PolaroidApp.onCustomFormatChange()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Card Height (in)</label>
+              <input type="number" class="input" id="custom-card-h" value="4.25" min="1" max="10" step="0.05" onchange="PolaroidApp.onCustomFormatChange()">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Photo Margin (in)</label>
+              <input type="number" class="input" id="custom-margin-top" value="0.2" min="0.05" max="1" step="0.02" onchange="PolaroidApp.onCustomFormatChange()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bottom Chin (in)</label>
+              <input type="number" class="input" id="custom-bottom-chin" value="0.95" min="0.2" max="3" step="0.05" onchange="PolaroidApp.onCustomFormatChange()">
+            </div>
+          </div>
+          <div id="custom-photo-dim-info" style="font-size:10.5px; color:var(--text-muted); font-family:var(--mono); margin-top:4px;">
+            Photo Window: 3.10&Prime; &times; 3.10&Prime;
+          </div>
+        </div>
+      </div>
+
+      <!-- Frame Styling -->
+      <div class="card">
+        <div class="card-title">Frame Aesthetics</div>
+        <div class="form-group">
+          <label class="form-label">Border Palette</label>
+          <div class="frame-theme-row">
+            <button class="frame-swatch swatch-white active" title="Classic Polar White" onclick="PolaroidApp.setFrameTheme('white')"></button>
+            <button class="frame-swatch swatch-warm" title="Vintage Aged Warm" onclick="PolaroidApp.setFrameTheme('warm')"></button>
+            <button class="frame-swatch swatch-black" title="Midnight Black Edition" onclick="PolaroidApp.setFrameTheme('black')"></button>
+            <button class="frame-swatch swatch-pastel" title="Pastel Blush" onclick="PolaroidApp.setFrameTheme('pastel')"></button>
+            <button class="frame-swatch swatch-mint" title="Retro Mint" onclick="PolaroidApp.setFrameTheme('mint')"></button>
+          </div>
+        </div>
+
+        <div class="toggles" style="margin-top:12px;">
+          <div class="toggle-row">
+            <span>Rounded Card Corners</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-round-corners" checked onchange="PolaroidApp.updateRender()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Vintage Paper Drop-Shadow</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-frame-shadow" checked onchange="PolaroidApp.updateRender()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Subtle Film Grain Texture</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-film-grain" checked onchange="PolaroidApp.updateRender()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Caption & Date Stamp -->
+      <div class="card">
+        <div class="card-title">Bottom Chin Captions</div>
+        <div class="toggle-row" style="margin-bottom:10px;">
+          <span>Enable Bottom Text / Date</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-captions" checked onchange="PolaroidApp.toggleCaptions(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div id="caption-settings-wrap">
+          <div class="form-group">
+            <label class="form-label">Font Style</label>
+            <select class="select" id="caption-font" onchange="PolaroidApp.updateRender()">
+              <option value="'Caveat', cursive">Handwritten (Caveat)</option>
+              <option value="'Permanent Marker', cursive">Marker (Permanent Marker)</option>
+              <option value="'Kalam', cursive">Casual Pen (Kalam)</option>
+              <option value="'JetBrains Mono', monospace">Camera Date Stamp (Mono)</option>
+              <option value="'Inter', sans-serif">Clean Sans-Serif</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Font Size</label>
+              <input type="number" class="input" id="caption-font-size" value="13" min="8" max="24" step="1" onchange="PolaroidApp.updateRender()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Default Date/Text</label>
+              <input type="text" class="input" id="caption-global-text" placeholder="e.g. Summer '26" oninput="PolaroidApp.onGlobalCaptionInput(this.value)">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="PolaroidApp.goToStep(1)">&larr; Back</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="PolaroidApp.goToStep(3)">Configure Sheet Layout &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ── PANEL 3: SHEET IMPOSITION ────────────────────────── -->
+    <div id="panel-3" class="step-panel" style="display:none;">
+
+      <div class="card">
+        <div class="card-title">Sheet Size (Pre-Press)</div>
+        <div class="sheet-btn-grid">
+          <button class="sheet-toggle-btn active" id="sheet-12x18" onclick="PolaroidApp.setSheetSize('12x18')">
+            <div class="sheet-toggle-label">12 &times; 18&#8243;</div>
+            <div class="sheet-toggle-sub">Standard Wide Press</div>
+          </button>
+          <button class="sheet-toggle-btn" id="sheet-13x19" onclick="PolaroidApp.setSheetSize('13x19')">
+            <div class="sheet-toggle-label">13 &times; 19&#8243;</div>
+            <div class="sheet-toggle-sub">Super B / A3+ Press</div>
+          </button>
+          <button class="sheet-toggle-btn" id="sheet-a3" onclick="PolaroidApp.setSheetSize('a3')">
+            <div class="sheet-toggle-label">A3 (11.7 &times; 16.5&#8243;)</div>
+            <div class="sheet-toggle-sub">297 &times; 420 mm</div>
+          </button>
+          <button class="sheet-toggle-btn" id="sheet-a4" onclick="PolaroidApp.setSheetSize('a4')">
+            <div class="sheet-toggle-label">A4 (8.3 &times; 11.7&#8243;)</div>
+            <div class="sheet-toggle-sub">210 &times; 297 mm</div>
+          </button>
+        </div>
+
+        <div style="margin-top:8px;">
+          <button class="sheet-toggle-btn" id="sheet-custom" onclick="PolaroidApp.setSheetSize('custom')" style="width:100%;">
+            <div class="sheet-toggle-label">&#9881; Custom Sheet Dimensions</div>
+            <div class="sheet-toggle-sub">Set any custom width &times; height</div>
+          </button>
+        </div>
+
+        <!-- Custom Sheet Dimensions -->
+        <div id="custom-sheet-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Sheet Width (in)</label>
+              <input type="number" class="input" id="custom-sheet-w" value="12" min="4" max="48" step="0.25" onchange="PolaroidApp.onCustomSheetChange()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Sheet Height (in)</label>
+              <input type="number" class="input" id="custom-sheet-h" value="18" min="4" max="48" step="0.25" onchange="PolaroidApp.onCustomSheetChange()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Imposition & Grid Calculation -->
+      <div class="card">
+        <div class="card-title">
+          <span>Grid &amp; Imposition Layout</span>
+          <span class="imposition-metric-badge" id="grid-yield-badge">0 / Sheet</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sheet Orientation</label>
+            <select class="select" id="sheet-orientation" onchange="PolaroidApp.setOrientation(this.value)">
+              <option value="auto">Auto-Maximize Yield &#10024;</option>
+              <option value="landscape">Landscape</option>
+              <option value="portrait">Portrait</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fill Mode</label>
+            <select class="select" id="fill-mode" onchange="PolaroidApp.setFillMode(this.value)">
+              <option value="batch">Batch Uploads across Sheets</option>
+              <option value="repeat">Repeat Single Photo to Fill Sheet</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:6px;">
+          <label class="form-label">Sheet Margin</label>
+          <select class="select" id="sheet-margin" onchange="PolaroidApp.setSheetMargin(this.value)">
+            <option value="0.375">3/8&#8243; (0.375&#8243; Grip)</option>
+            <option value="0.5">1/2&#8243; (0.500&#8243; Safe)</option>
+            <option value="0.25">1/4&#8243; (0.250&#8243; Tight)</option>
+            <option value="0">0&#8243; (Borderless)</option>
+          </select>
+        </div>
+
+        <!-- Gap Between Polaroids Toggle + Slider -->
+        <div class="gap-control-box" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <div class="toggle-row">
+            <span>Gap Between Polaroids</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-card-gap" checked onchange="PolaroidApp.toggleCardGap(this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div id="card-gap-slider-wrap" style="margin-top:8px;">
+            <div class="adjust-control-header">
+              <span>Spacing / Cutter Gap</span>
+              <span class="adjust-control-val" id="val-card-gap">0.125&#8243;</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-card-gap" min="0.025" max="0.75" step="0.025" value="0.125" oninput="PolaroidApp.setCardGap(this.value)">
+          </div>
+        </div>
+
+        <div class="toggles" style="margin-top:12px;">
+          <div class="toggle-row">
+            <span>Allow 90&deg; Rotation for Max Fit</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-auto-rotate" checked onchange="PolaroidApp.recalculateGrid()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Center Grid on Sheet</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-center-grid" checked onchange="PolaroidApp.recalculateGrid(); PolaroidApp.updateRender();">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Print Corner Crop / Cut Marks</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-crop-marks" checked onchange="PolaroidApp.updateRender()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <span>Include Sheet Header &amp; CMYK Slug</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-sheet-slug" checked onchange="PolaroidApp.updateRender()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted);">
+            <span>Sheet Surface Utilization</span>
+            <span id="efficiency-percent">0%</span>
+          </div>
+          <div class="efficiency-bar-wrap">
+            <div class="efficiency-bar-fill" id="efficiency-fill" style="width:0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="PolaroidApp.goToStep(2)">&larr; Back</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="PolaroidApp.goToStep(4)">Review &amp; Export &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ── PANEL 4: PREVIEW & EXPORT ────────────────────────── -->
+    <div id="panel-4" class="step-panel" style="display:none;">
+
+      <div class="card">
+        <div class="card-title">Production Summary</div>
+        <div class="detail-grid" id="production-summary">
+          <div class="detail-row"><span class="detail-key">Sheet Size</span><span class="detail-val" id="sum-sheet-size">12 &times; 18&#8243;</span></div>
+          <div class="detail-row"><span class="detail-key">Polaroid Model</span><span class="detail-val" id="sum-model">Polaroid 600</span></div>
+          <div class="detail-row"><span class="detail-key">Polaroid Dimensions</span><span class="detail-val" id="sum-dims">3.50 &times; 4.25&#8243;</span></div>
+          <div class="detail-row"><span class="detail-key">Grid Layout</span><span class="detail-val" id="sum-grid">3 cols &times; 2 rows</span></div>
+          <div class="detail-row"><span class="detail-key">Polaroids per Sheet</span><span class="detail-val" id="sum-yield">6 cards</span></div>
+          <div class="detail-row"><span class="detail-key">Total Print Sheets</span><span class="detail-val" id="sum-sheets">1 sheet</span></div>
+          <div class="detail-row"><span class="detail-key">Total Photos</span><span class="detail-val" id="sum-photos">0 photos</span></div>
+          <div class="detail-row"><span class="detail-key">Resolution</span><span class="detail-val" style="color:var(--green); font-weight:700;">300 DPI Pre-Press</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Export Options</div>
+        
+        <button class="btn btn-primary btn-full" onclick="PolaroidApp.exportPDF()" style="margin-bottom:8px; height:42px; font-size:13px;">
+          &#128196; Download Print-Ready PDF (300 DPI)
+        </button>
+
+        <button class="btn btn-secondary btn-full" onclick="PolaroidApp.exportCurrentSheetPNG()" style="margin-bottom:8px; font-size:12px;">
+          &#128444; Download Current Sheet (High-Res PNG)
+        </button>
+
+        <button class="btn btn-ghost btn-full" onclick="PolaroidApp.exportSinglePolaroidPNG()" style="font-size:12px;">
+          &#128248; Download Active Polaroid Card (PNG)
+        </button>
+      </div>
+
+      <div class="info-box">
+        <span class="info-icon">&#10003;</span>
+        <span>The PDF is formatted with exact physical dimensions in inches, vector hairline crop marks, job slug metadata, and CMYK color registration bars ready for professional print shops.</span>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="PolaroidApp.goToStep(3)">&larr; Back</button>
+        <button class="btn btn-ghost" onclick="PolaroidApp.openAdjustModal(0)">✏ Adjust Photos</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN CANVAS AREA ───────────────────────────────────── -->
+  <main class="main-content" id="main-area">
+
+    <!-- Top Canvas Toolbar -->
+    <div class="preview-toolbar" style="flex-wrap:wrap; gap:8px;">
+      <!-- Sheet Switcher -->
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button class="btn btn-secondary btn-sm" onclick="PolaroidApp.prevSheet()" id="btn-prev-sheet" title="Previous Sheet">&#8249; Prev</button>
+        <span class="sheet-nav-pill" id="sheet-nav-label">Sheet 1 of 1</span>
+        <button class="btn btn-secondary btn-sm" onclick="PolaroidApp.nextSheet()" id="btn-next-sheet" title="Next Sheet">Next &#8250;</button>
+      </div>
+
+      <!-- Quick Sheet Size & Gap Controls -->
+      <div class="quick-bar-group">
+        <label class="quick-bar-label" for="quick-sheet-size">Sheet:</label>
+        <select class="select quick-sheet-select" id="quick-sheet-size" onchange="PolaroidApp.setSheetSize(this.value)" title="Select Print Sheet Size">
+          <option value="12x18">12 &times; 18&#8243;</option>
+          <option value="13x19">13 &times; 19&#8243;</option>
+          <option value="a3">A3 (11.7 &times; 16.5&#8243;)</option>
+          <option value="a4">A4 (8.3 &times; 11.7&#8243;)</option>
+          <option value="custom">Custom Size&hellip;</option>
+        </select>
+        <div id="quick-custom-sheet-inputs" class="quick-custom-dims" style="display:none;">
+          <input type="number" class="input quick-dim-input" id="quick-sheet-w" value="12" min="4" max="48" step="0.25" onchange="PolaroidApp.onQuickCustomSheetChange()" title="Custom Sheet Width (in)">
+          <span style="font-size:11px; color:var(--text-muted);">&times;</span>
+          <input type="number" class="input quick-dim-input" id="quick-sheet-h" value="18" min="4" max="48" step="0.25" onchange="PolaroidApp.onQuickCustomSheetChange()" title="Custom Sheet Height (in)">
+          <span style="font-size:10px; color:var(--text-muted);">in</span>
+        </div>
+
+        <span class="quick-bar-divider"></span>
+
+        <button class="btn btn-sm quick-gap-toggle-btn active" id="btn-quick-gap-toggle" onclick="PolaroidApp.toggleCardGap()" title="Toggle Gap Between Polaroids ON/OFF">
+          Gap: <span id="quick-gap-state">ON</span>
+        </button>
+        <input type="range" class="adjust-slider quick-gap-slider" id="quick-slider-gap" min="0.025" max="0.75" step="0.025" value="0.125" oninput="PolaroidApp.setCardGap(this.value)" title="Adjust Gap Between Polaroids">
+        <span class="quick-gap-val" id="quick-val-gap">0.125&#8243;</span>
+      </div>
+
+      <!-- Quick Adjust Action -->
+      <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="PolaroidApp.openAdjustModal()" id="btn-open-adjust-modal" title="Crop, Rotate, Skew, and Enhance selected photo">
+          ✏ Crop / Skew / Rotate
+        </button>
+
+        <!-- Zoom Controls -->
+        <div style="display:flex; align-items:center; gap:4px; margin-left:8px;">
+          <button class="btn btn-ghost btn-sm" onclick="PolaroidApp.zoomOut()" title="Zoom Out">&#8722;</button>
+          <span style="font-size:11px; font-family:var(--mono); min-width:42px; text-align:center;" id="zoom-label">Fit</span>
+          <button class="btn btn-ghost btn-sm" onclick="PolaroidApp.zoomIn()" title="Zoom In">&#43;</button>
+          <button class="btn btn-ghost btn-sm" onclick="PolaroidApp.zoomFit()" title="Fit to Viewport">Fit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Canvas Viewport -->
+    <div class="canvas-wrap" id="canvas-viewport">
+      <canvas id="sheet-canvas"></canvas>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-label">Sheet Dimension</div>
+        <div class="stat-value" id="status-sheet-dim">12 &times; 18 in</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Polaroid Model</div>
+        <div class="stat-value" id="status-model-name">Polaroid 600</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Imposition Grid</div>
+        <div class="stat-value" id="status-grid-info">3 &times; 2 (6 cards)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Print Yield</div>
+        <div class="stat-value" id="status-yield-info">6 Polaroids / Sheet</div>
+      </div>
+      <div class="stat" style="margin-left:auto;">
+        <div class="stat-label">Active Sheet</div>
+        <div class="stat-value" id="status-active-sheet">1 / 1</div>
+      </div>
+    </div>
+
+  </main>
+
+</div>
+
+<!-- ── INTERACTIVE PHOTO ADJUSTMENT MODAL (CROP / SKEW / ROTATE) ───────────────── -->
+<div class="cm-modal-overlay" id="adjust-modal" style="display:none;" onclick="PolaroidApp.closeAdjustModal(event)">
+  <div class="cm-modal-box adjust-modal-box">
+    
+    <!-- Modal Header -->
+    <div class="adjust-modal-header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:18px;">✏</span>
+        <div>
+          <div class="cm-modal-title" style="margin-bottom:2px;" id="adjust-photo-title">Photo Adjustments &amp; Framing</div>
+          <div style="font-size:11px; color:var(--text-muted);">Crop, Pan, Rotate, Skew, Scale &amp; Tone Filter</div>
+        </div>
+      </div>
+      <button class="cm-modal-close" onclick="PolaroidApp.closeAdjustModal()">&#10005;</button>
+    </div>
+
+    <!-- Modal Body: Interactive Canvas + Sliders -->
+    <div class="adjust-modal-content">
+      
+      <!-- Left: Interactive Canvas Pan & Preview -->
+      <div class="adjust-preview-pane">
+        <div class="adjust-canvas-container" id="adjust-canvas-container">
+          <canvas id="adjust-canvas" width="400" height="480"></canvas>
+        </div>
+        <div class="adjust-overlay-tip">&#9757; Drag canvas to pan photo within Polaroid frame</div>
+      </div>
+
+      <!-- Right: Detailed Controls Pane -->
+      <div class="adjust-controls-pane">
+        
+        <!-- Section 1: Crop & Scale -->
+        <div class="adjust-section">
+          <div class="adjust-section-title">&#128269; Zoom &amp; Pan</div>
+          
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Zoom / Scale</span>
+              <span class="adjust-control-val" id="val-zoom">1.00&times;</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-zoom" min="0.5" max="3.5" step="0.05" value="1.0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Pan Horizontal (X)</span>
+              <span class="adjust-control-val" id="val-pan-x">0 px</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-pan-x" min="-200" max="200" step="1" value="0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Pan Vertical (Y)</span>
+              <span class="adjust-control-val" id="val-pan-y">0 px</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-pan-y" min="-200" max="200" step="1" value="0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+        </div>
+
+        <!-- Section 2: Rotation & Flip -->
+        <div class="adjust-section">
+          <div class="adjust-section-title">&#128257; Rotate &amp; Flip</div>
+          
+          <div class="btn-group-row">
+            <button class="btn btn-secondary" onclick="PolaroidApp.rotateStep(-90)">&#8634; -90&deg;</button>
+            <button class="btn btn-secondary" onclick="PolaroidApp.rotateStep(90)">&#8635; +90&deg;</button>
+            <button class="btn btn-secondary" onclick="PolaroidApp.toggleFlipX()">&#8644; Flip H</button>
+            <button class="btn btn-secondary" onclick="PolaroidApp.toggleFlipY()">&#8645; Flip V</button>
+          </div>
+
+          <div class="adjust-control-row" style="margin-top:6px;">
+            <div class="adjust-control-header">
+              <span>Fine Rotation Angle</span>
+              <span class="adjust-control-val" id="val-rotate">0&deg;</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-rotate" min="-180" max="180" step="1" value="0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+        </div>
+
+        <!-- Section 3: Skew & Perspective Distortion -->
+        <div class="adjust-section">
+          <div class="adjust-section-title">&#9651; Skew / Perspective Distortion</div>
+          
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Horizontal Skew (X)</span>
+              <span class="adjust-control-val" id="val-skew-x">0&deg;</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-skew-x" min="-45" max="45" step="1" value="0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Vertical Skew (Y)</span>
+              <span class="adjust-control-val" id="val-skew-y">0&deg;</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-skew-y" min="-45" max="45" step="1" value="0" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+        </div>
+
+        <!-- Section 4: Polaroid Film Tone & Filters -->
+        <div class="adjust-section">
+          <div class="adjust-section-title">&#127912; Film Filter Presets</div>
+          <div class="filter-chip-grid">
+            <button class="filter-chip active" id="chip-normal" onclick="PolaroidApp.setToneFilter('normal')">Natural</button>
+            <button class="filter-chip" id="chip-vintage" onclick="PolaroidApp.setToneFilter('vintage')">70s Warm</button>
+            <button class="filter-chip" id="chip-matte" onclick="PolaroidApp.setToneFilter('matte')">Faded Matte</button>
+            <button class="filter-chip" id="chip-bw" onclick="PolaroidApp.setToneFilter('bw')">Classic B&amp;W</button>
+            <button class="filter-chip" id="chip-golden" onclick="PolaroidApp.setToneFilter('golden')">Golden Hour</button>
+            <button class="filter-chip" id="chip-cyan" onclick="PolaroidApp.setToneFilter('cyan')">Cool Cyan</button>
+          </div>
+
+          <div class="adjust-control-row" style="margin-top:4px;">
+            <div class="adjust-control-header">
+              <span>Brightness</span>
+              <span class="adjust-control-val" id="val-brightness">100%</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-brightness" min="50" max="150" step="2" value="100" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+
+          <div class="adjust-control-row">
+            <div class="adjust-control-header">
+              <span>Contrast</span>
+              <span class="adjust-control-val" id="val-contrast">100%</span>
+            </div>
+            <input type="range" class="adjust-slider" id="slider-contrast" min="50" max="150" step="2" value="100" oninput="PolaroidApp.onAdjustChange()">
+          </div>
+        </div>
+
+        <!-- Caption for this specific photo -->
+        <div class="adjust-section">
+          <div class="adjust-section-title">&#9997; Individual Caption</div>
+          <input type="text" class="input" id="adjust-caption-input" placeholder="Custom text for this Polaroid..." oninput="PolaroidApp.onCurrentPhotoCaptionChange(this.value)">
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Modal Footer Actions -->
+    <div class="adjust-modal-footer">
+      <button class="btn btn-ghost" onclick="PolaroidApp.resetCurrentAdjustments()">
+        &#8634; Reset to Default
+      </button>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" onclick="PolaroidApp.applyAdjustmentsToAll()" title="Apply current zoom, skew, rotation and tone to all uploaded photos">
+          &#10003; Apply to All Photos
+        </button>
+        <button class="btn btn-primary" onclick="PolaroidApp.closeAdjustModal()">
+          Done
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── EXPORT RESULT MODAL ──────────────────────────────────── -->
+<div class="cm-modal-overlay" id="export-result-modal" style="display:none;" onclick="PolaroidApp.closeExportModal(event)">
+  <div class="cm-modal-box cm-export-modal-box">
+    <button class="cm-modal-close" onclick="PolaroidApp.closeExportModal()">&#10005;</button>
+    <div class="cm-export-modal-header">
+      <div class="cm-export-icon" id="export-modal-icon">&#128196;</div>
+      <div>
+        <div class="cm-modal-title" id="export-modal-title" style="margin-bottom:2px;">PDF Ready for Printing!</div>
+        <div class="cm-export-modal-sub" id="export-modal-sub">Your print-ready imposition PDF has been generated</div>
+      </div>
+    </div>
+    <div class="cm-export-modal-content" id="export-modal-content"></div>
+  </div>
+</div>
+
+<!-- ── PROGRESS OVERLAY ─────────────────────────────────────── -->
+<div class="progress-overlay" id="progress-overlay" style="display:none;">
+  <div class="progress-box">
+    <div class="progress-spinner"></div>
+    <div class="progress-text" id="progress-text">Processing&hellip;</div>
+    <div class="progress-sub" id="progress-sub">Please wait</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-bar-fill" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCRIPTS ──────────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="polaroid-maker.js"></script>
+</body>
+</html>

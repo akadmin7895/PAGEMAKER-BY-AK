@@ -1,0 +1,4 @@
+/* Magazine Imposition Set — inherits base styles from ../../style.css */
+#mag-tool-root .app-layout {
+  height: 100%;
+}

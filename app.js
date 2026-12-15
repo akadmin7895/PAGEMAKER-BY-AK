@@ -7,14 +7,14 @@
    Modules:
      1. Constants & Polyfills
      2. App State
-     3. Hasticks Brand Page Generator
-     4. File Ingestion (PNG / PDF)
-     5. Grid Calculator
-     6. Cut-&-Stack Imposition (Duplex Mirroring)
-     7. Canvas Preview Renderer
-     8. PDF Export (pdf-lib)
-     9. UI Controller
-    10. Initialization
+     3. File Ingestion (PNG / PDF)
+     4. Grid Calculator
+     5. Cut-&-Stack Imposition (Duplex Mirroring)
+     6. Canvas Preview Renderer
+     7. PDF Export (pdf-lib)
+     8. UI Controller
+     9. Initialization
+    10. Virtual Magazine Viewer
    ============================================================ */
 
 /* ── 1. CONSTANTS & POLYFILLS ───────────────────────────────── */
@@ -42,12 +42,8 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 
 /* ── 2. APP STATE ───────────────────────────────────────────── */
 const App = {
-  /* Loaded user pages: [{canvas, name, isHasticks}] */
+  /* Loaded user pages: [{canvas, name}] */
   pages: [],
-
-  /* Hasticks brand page state */
-  hasticksCanvas:  null,   // Active canvas (generated or custom)
-  hasticksCustom:  null,   // User-uploaded custom canvas (or null)
 
   /* Layout settings */
   settings: {
@@ -77,265 +73,23 @@ const App = {
   _workerReady: null,
   _workerResolve: null,
 
-  /* ── 3. HASTICKS BRAND PAGE GENERATOR ──────────────────────── */
+  /* ── 3. FILE INGESTION ─────────────────────────────────────── */
 
-  /**
-   * Draws the Hasticks marketing page onto an offscreen canvas.
-   * Used as the locked inner-back-cover of every print job.
-   * @param {number} W - canvas width in px
-   * @param {number} H - canvas height in px
-   * @returns {HTMLCanvasElement}
-   */
-  buildHasticksCanvas(W = 480, H = 720) {
-    if (this.hasticksCustom) {
-      this.hasticksCanvas = this.hasticksCustom;
-      return this.hasticksCustom;
+  onDragOver(e) {
+    if (e.dataTransfer.types.includes('Files')) {
+      e.preventDefault();
     }
-
-    const cv  = document.createElement('canvas');
-    cv.width  = W;
-    cv.height = H;
-    const ctx = cv.getContext('2d');
-
-    /* — Background gradient — */
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0,   '#080814');
-    bg.addColorStop(0.5, '#0e1828');
-    bg.addColorStop(1,   '#1a0828');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    /* — Radial glow — */
-    const glow = ctx.createRadialGradient(W/2, H*0.42, 0, W/2, H*0.42, W*0.48);
-    glow.addColorStop(0, 'rgba(212,175,55,0.07)');
-    glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-
-    /* — Decorative sticker shapes — */
-    this._hasticksDecor(ctx, W, H);
-
-    /* — Gold outer border — */
-    const bw = W * 0.022;
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth   = bw;
-    ctx.strokeRect(bw/2, bw/2, W - bw, H - bw);
-
-    /* — Inner hairline border — */
-    ctx.strokeStyle = 'rgba(212,175,55,0.22)';
-    ctx.lineWidth   = 1;
-    const pad = bw * 2.4;
-    ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
-
-    /* — HASTICKS logotype — */
-    ctx.save();
-    ctx.textAlign    = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Shadow / glow
-    ctx.shadowColor  = '#d4af37';
-    ctx.shadowBlur   = W * 0.10;
-
-    const fs = W * 0.185;
-    ctx.font = `900 ${fs}px Inter, Arial Black, sans-serif`;
-
-    const tg = ctx.createLinearGradient(0, H*0.34, 0, H*0.50);
-    tg.addColorStop(0,   '#fffce8');
-    tg.addColorStop(0.28,'#ffd700');
-    tg.addColorStop(0.65,'#d4af37');
-    tg.addColorStop(1,   '#9a6e10');
-    ctx.fillStyle = tg;
-    ctx.fillText('HASTICKS', W/2, H * 0.415);
-    ctx.shadowBlur = 0;
-    ctx.restore();
-
-    /* — Tagline — */
-    ctx.save();
-    ctx.textAlign    = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font         = `300 ${W * 0.060}px Inter, sans-serif`;
-    ctx.fillStyle    = 'rgba(255,255,255,0.72)';
-    ctx.fillText('CUSTOM STICKERS & LABELS', W/2, H * 0.525);
-    ctx.restore();
-
-    /* — Divider line — */
-    const dy  = H * 0.605;
-    const dw  = W * 0.58;
-    const dlg = ctx.createLinearGradient(W/2-dw/2, 0, W/2+dw/2, 0);
-    dlg.addColorStop(0,   'transparent');
-    dlg.addColorStop(0.2, '#d4af37');
-    dlg.addColorStop(0.8, '#d4af37');
-    dlg.addColorStop(1,   'transparent');
-    ctx.beginPath();
-    ctx.moveTo(W/2-dw/2, dy);
-    ctx.lineTo(W/2+dw/2, dy);
-    ctx.strokeStyle = dlg;
-    ctx.lineWidth   = 1.5;
-    ctx.stroke();
-
-    /* — Est. flourish — */
-    ctx.save();
-    ctx.textAlign    = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font         = `italic 400 ${W*0.052}px Georgia, Times New Roman, serif`;
-    ctx.fillStyle    = 'rgba(212,175,55,0.65)';
-    ctx.fillText('Est. 2025', W/2, H * 0.660);
-    ctx.restore();
-
-    /* — @hasticks pill — */
-    const pillH = H * 0.075;
-    const pillW = W * 0.62;
-    const pillX = W/2 - pillW/2;
-    const pillY = H * 0.735;
-    const pillR = pillH / 2;
-    ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, pillH, pillR);
-    ctx.fillStyle   = 'rgba(212,175,55,0.11)';
-    ctx.strokeStyle = 'rgba(212,175,55,0.38)';
-    ctx.lineWidth   = 1;
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.textAlign    = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font         = `700 ${W*0.072}px Inter, sans-serif`;
-    ctx.fillStyle    = '#d4af37';
-    ctx.fillText('@hasticks', W/2, pillY + pillH/2 + 1);
-    ctx.restore();
-
-    /* — Bottom credit — */
-    ctx.save();
-    ctx.textAlign    = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.font         = `400 ${W*0.040}px Inter, sans-serif`;
-    ctx.fillStyle    = 'rgba(255,255,255,0.17)';
-    ctx.fillText('Made with PageMaker by AK', W/2, H - bw*2);
-    ctx.restore();
-
-    this.hasticksCanvas = cv;
-    return cv;
   },
-
-  /** Draw decorative sticker shapes in the background */
-  _hasticksDecor(ctx, W, H) {
-    const shapes = [
-      { x:0.10, y:0.09, r:0.065, t:'star',    c:'rgba(255,215,0,0.07)'   },
-      { x:0.90, y:0.08, r:0.055, t:'circle',  c:'rgba(255,80,120,0.06)'  },
-      { x:0.07, y:0.62, r:0.070, t:'hex',     c:'rgba(80,200,255,0.06)'  },
-      { x:0.93, y:0.68, r:0.060, t:'star',    c:'rgba(160,80,255,0.07)'  },
-      { x:0.13, y:0.90, r:0.042, t:'circle',  c:'rgba(255,200,50,0.06)'  },
-      { x:0.87, y:0.88, r:0.050, t:'hex',     c:'rgba(50,210,150,0.06)'  },
-      { x:0.50, y:0.07, r:0.038, t:'diamond', c:'rgba(212,175,55,0.07)'  },
-      { x:0.22, y:0.28, r:0.028, t:'star',    c:'rgba(255,255,255,0.04)' },
-      { x:0.78, y:0.30, r:0.030, t:'circle',  c:'rgba(255,255,255,0.04)' },
-    ];
-    shapes.forEach(s => {
-      ctx.save();
-      ctx.fillStyle   = s.c;
-      ctx.strokeStyle = s.c;
-      ctx.lineWidth   = 1;
-      const cx = s.x*W, cy = s.y*H, r = s.r*W;
-      switch (s.t) {
-        case 'circle':
-          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); break;
-        case 'star':
-          this._star(ctx, cx, cy, r, 5, 0.42); ctx.fill(); break;
-        case 'hex':
-          this._hex(ctx, cx, cy, r); ctx.fill(); break;
-        case 'diamond':
-          ctx.beginPath();
-          ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r*0.65, cy);
-          ctx.lineTo(cx, cy+r); ctx.lineTo(cx-r*0.65, cy);
-          ctx.closePath(); ctx.fill(); break;
-      }
-      ctx.restore();
-    });
-  },
-
-  _star(ctx, cx, cy, outerR, pts, ratio) {
-    const innerR = outerR * ratio;
-    ctx.beginPath();
-    for (let i = 0; i < pts*2; i++) {
-      const a = (i * Math.PI)/pts - Math.PI/2;
-      const r = i%2===0 ? outerR : innerR;
-      i===0 ? ctx.moveTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r)
-            : ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r);
-    }
-    ctx.closePath();
-  },
-
-  _hex(ctx, cx, cy, r) {
-    ctx.beginPath();
-    for (let i=0; i<6; i++) {
-      const a = (i*Math.PI)/3 - Math.PI/6;
-      i===0 ? ctx.moveTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r)
-            : ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r);
-    }
-    ctx.closePath();
-  },
-
-  /** Render the Hasticks thumbnail in the sidebar */
-  renderHasticksThumb() {
-    const thumb = document.getElementById('hasticks-thumb');
-    if (!thumb || !this.hasticksCanvas) return;
-    const src = this.hasticksCanvas;
-    const ratio = src.height / src.width;
-    const container = thumb.closest('.hasticks-preview-wrap');
-    const w = container ? (container.clientWidth || 280) : 280;
-    const h = Math.round(w * ratio);
-    thumb.width  = w * 2;  // HiDPI
-    thumb.height = h * 2;
-    thumb.style.width  = w + 'px';
-    thumb.style.height = h + 'px';
-    const ctx = thumb.getContext('2d');
-    ctx.scale(2, 2);
-    ctx.drawImage(src, 0, 0, w, h);
-  },
-
-  /** Reset Hasticks page to generated default */
-  resetHasticks() {
-    this.hasticksCustom = null;
-    this.buildHasticksCanvas();
-    this.renderHasticksThumb();
-    document.getElementById('hasticks-reset-btn').style.display = 'none';
-    if (this.sheets.length) { this.computeSheets(); this.renderPreview(); }
-  },
-
-  /* ── 4. FILE INGESTION ─────────────────────────────────────── */
-
-  onDragOver(e) { e.preventDefault(); },
   onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); },
   onDrop(e) {
-    e.preventDefault();
-    e.currentTarget.classList.remove('drag-over');
-    this.handleFiles([...e.dataTransfer.files]);
+    if (e.dataTransfer.types.includes('Files')) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      this.handleFiles([...e.dataTransfer.files]);
+    }
   },
   onFileInput(e) {
     this.handleFiles([...e.target.files]);
-    e.target.value = '';
-  },
-
-  onHasticksInput(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const cv = document.createElement('canvas');
-        cv.width  = img.naturalWidth;
-        cv.height = img.naturalHeight;
-        cv.getContext('2d').drawImage(img, 0, 0);
-        this.hasticksCustom = cv;
-        this.buildHasticksCanvas();
-        this.renderHasticksThumb();
-        document.getElementById('hasticks-reset-btn').style.display = 'block';
-        if (this.sheets.length) { this.computeSheets(); this.renderPreview(); }
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
   },
 
@@ -356,13 +110,12 @@ const App = {
         for (let i=0; i<sorted.length; i++) {
           this.updateProgress(`Loading "${sorted[i].name}"…`, (i/sorted.length)*80);
           const canvas = await this.loadImageFile(sorted[i]);
-          newPages.push({ canvas, name: sorted[i].name, isHasticks: false });
+          const edges = this._analyzeEdgeColors(canvas);
+          newPages.push({ canvas, name: sorted[i].name, edges });
         }
       }
 
-      // Append to existing user pages (excluding the Hasticks entry)
-      const existing = this.pages.filter(p => !p.isHasticks);
-      this.pages = [...existing, ...newPages];
+      this.pages = [...this.pages, ...newPages];
 
       this.updateProgress('Computing layout…', 90);
       this.computeGrid();
@@ -381,6 +134,81 @@ const App = {
       console.error('File load error:', err);
       alert('Error loading files:\n' + err.message);
     }
+  },
+
+  removePage(userIndex) {
+    const pageToRemove = this.pages[userIndex];
+    if (pageToRemove) {
+      this.pages = this.pages.filter(p => p !== pageToRemove);
+      this.computeGrid();
+      this.computeSheets();
+      this.renderPageThumbs();
+      this.updateStats();
+      this.updateGridInfo();
+      this.updateExportSummary();
+      this.renderPreview();
+    }
+  },
+
+  reorderPage(fromIdx, toIdx) {
+    const [moved] = this.pages.splice(fromIdx, 1);
+    this.pages.splice(toIdx, 0, moved);
+    
+    this.computeGrid();
+    this.computeSheets();
+    this.renderPageThumbs();
+    this.updateStats();
+    this.updateGridInfo();
+    this.updateExportSummary();
+    this.renderPreview();
+  },
+
+  setAsFrontCover(idx) {
+    if (idx <= 0 || idx >= this.pages.length) return;
+    const [page] = this.pages.splice(idx, 1);
+    this.pages.unshift(page);
+    this.computeGrid();
+    this.computeSheets();
+    this.renderPageThumbs();
+    this.updateStats();
+    this.updateGridInfo();
+    this.updateExportSummary();
+    this.renderPreview();
+  },
+
+  setAsBackCover(idx) {
+    if (idx < 0 || idx >= this.pages.length - 1) return;
+    const [page] = this.pages.splice(idx, 1);
+    this.pages.push(page);
+    this.computeGrid();
+    this.computeSheets();
+    this.renderPageThumbs();
+    this.updateStats();
+    this.updateGridInfo();
+    this.updateExportSummary();
+    this.renderPreview();
+  },
+
+  addBlankPage() {
+    const cv = document.createElement('canvas');
+    cv.width = this.settings.pageW * 300 || 1200;
+    cv.height = this.settings.pageH * 300 || 1800;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    const edges = { t: '#ffffff', b: '#ffffff', l: '#ffffff', r: '#ffffff' };
+    this.pages.push({ canvas: cv, name: 'Blank Page', isBlank: true, edges });
+    
+    this.computeGrid();
+    this.computeSheets();
+    this.renderPageThumbs();
+    this.updateStats();
+    this.updateGridInfo();
+    this.updateExportSummary();
+    this.renderPreview();
+    this.markStepDone(1);
+    this.updateNavButtons();
   },
 
   loadImageFile(file) {
@@ -450,9 +278,52 @@ const App = {
       cv.width  = Math.round(viewport.width);
       cv.height = Math.round(viewport.height);
       await pdfPage.render({ canvasContext: cv.getContext('2d'), viewport }).promise;
-      pages.push({ canvas: cv, name: `page_${String(i).padStart(3,'0')}`, isHasticks: false });
+      const edges = this._analyzeEdgeColors(cv);
+      pages.push({ canvas: cv, name: `page_${String(i).padStart(3,'0')}`, edges });
     }
     return pages;
+  },
+
+  _analyzeEdgeColors(canvas) {
+    try {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w < 10 || h < 10) return { t: '#ffffff', b: '#ffffff', l: '#ffffff', r: '#ffffff' };
+      
+      const thick = Math.min(4, Math.floor(w * 0.01));
+      const inset = 1;
+      
+      const getAvg = (x, y, sw, sh) => {
+        if (sw <= 0 || sh <= 0) return '#ffffff';
+        const imgData = ctx.getImageData(x, y, sw, sh).data;
+        let r=0, g=0, b=0, c=0;
+        for(let i=0; i<imgData.length; i+=4) {
+          r += imgData[i]; g += imgData[i+1]; b += imgData[i+2]; c++;
+        }
+        if(c===0) return '#ffffff';
+        return `rgb(${Math.round(r/c)},${Math.round(g/c)},${Math.round(b/c)})`;
+      };
+      
+      return {
+        t: getAvg(inset, inset, w - inset*2, thick),
+        b: getAvg(inset, h - inset - thick, w - inset*2, thick),
+        l: getAvg(inset, inset, thick, h - inset*2),
+        r: getAvg(w - inset - thick, inset, thick, h - inset*2)
+      };
+    } catch (e) {
+      return { t: '#ffffff', b: '#ffffff', l: '#ffffff', r: '#ffffff' };
+    }
+  },
+
+  _blendColors(c1, c2) {
+    const parse = c => {
+      if (c === '#ffffff' || c === '#fff') return [255,255,255];
+      const m = c.match(/\d+/g);
+      return m ? [parseInt(m[0]), parseInt(m[1]), parseInt(m[2])] : [255,255,255];
+    };
+    const p1 = parse(c1), p2 = parse(c2);
+    return `rgb(${Math.round((p1[0]+p2[0])/2)}, ${Math.round((p1[1]+p2[1])/2)}, ${Math.round((p1[2]+p2[2])/2)})`;
   },
 
   naturalSort(arr) {
@@ -487,62 +358,138 @@ const App = {
     const rows    = Math.max(1, Math.floor(sheetH / cellH));
     const pps     = cols * rows;
     const offsetX = (sheetW - cols * cellW) / 2;  // centering margin X
-    const offsetY = (sheetH - rows * cellH) / 2;  // centering margin Y
+          const offsetY = (sheetH - rows * cellH) / 2;  // centering margin Y
     this.grid = { cols, rows, pps, cellW, cellH, offsetX, offsetY };
     return this.grid;
   },
 
-  /* ── 6. CUT-&-STACK IMPOSITION (DUPLEX MIRRORING) ───────────── */
+  /* ── 5. CUT-&-STACK IMPOSITION (DUPLEX MIRRORING) ───────────── */
 
   /**
    * Build sheets array.
-   *
    * Front side: pages flow L→R, T→B in sequence.
-   *
-   * Back side (long-edge flip / horizontal flip):
-   *   When the printer flips on the long edge, the left and right
-   *   columns swap. So for each row on the back, we reverse the
-   *   column order. This ensures every cell on the back aligns
-   *   perfectly behind its front counterpart after flipping.
-   *
-   *   Front row: [A] [B] [C]
-   *   Back row:  [C'] [B'] [A']   ← reversed
-   *   (where X' = page that backs X)
-   *
-   * The Hasticks marketing page is always the final entry, locking
-   * it to the inner-back-cover position.
+   * Back side (long-edge flip / horizontal flip): reversed
    */
   computeSheets() {
     if (!this.grid) this.computeGrid();
     const { cols, rows, pps } = this.grid;
-
-    // Full page list: user pages + locked Hasticks at the end
-    const allPages = [
-      ...this.pages.filter(p => !p.isHasticks),
-      { canvas: this.hasticksCanvas, name: 'HASTICKS_INNER_BACK', isHasticks: true },
-    ];
-
+    
+    const impMode = document.getElementById('imposition-mode')?.value || 'standard';
     this.sheets = [];
 
-    for (let start=0; start < allPages.length; start += pps) {
-      const front = [];
-      for (let i=0; i<pps; i++) {
-        const idx = start + i;
-        front.push(idx < allPages.length ? allPages[idx] : null);
+    // --- SADDLE STITCH LOGIC ---
+    if (impMode === 'saddle' && cols % 2 === 0) {
+      const U = this.pages.length;
+      let n = Math.max(4, Math.ceil(U / 4) * 4);
+      const numPad = n - U;
+      const padPages = Array(numPad).fill(null);
+
+      let bookletPages = [];
+      if (U === 0) {
+        bookletPages = [...padPages];
+      } else if (U === 1) {
+        bookletPages = [this.pages[0], ...padPages];
+      } else {
+        // U >= 2
+        // Page 1: this.pages[0] (Front Cover)
+        // Pages 2..U-1: this.pages[1..U-2] (Inner body pages)
+        // ...padPages (Blank padding inserted before the outside back cover)
+        // Page N: this.pages[U-1] (Outside Back Cover)
+        const frontCover = this.pages[0];
+        const backCover = this.pages[U - 1];
+        const innerUserPages = this.pages.slice(1, U - 1);
+        
+        bookletPages = [
+          frontCover,
+          ...innerUserPages,
+          ...padPages,
+          backCover
+        ];
       }
 
-      // Mirror: reverse each row independently
-      const back = [];
-      for (let r=0; r<rows; r++) {
-        const rowSlots = front.slice(r*cols, r*cols + cols);
-        back.push(...rowSlots.slice().reverse());
+      // Each signature index k yields 1 front pair (2 pgs) and 1 back pair (2 pgs) = 4 pages per k
+      const numPairs = n / 4;
+      const frontPairs = [];
+      const backPairs = [];
+      
+      for (let k = 0; k < numPairs; k++) {
+        // Front pair: [N - 2k, 2k + 1] (1-indexed, so 0-indexed is N - 2k - 1, 2k)
+        frontPairs.push([ bookletPages[n - 2*k - 1] || null, bookletPages[2*k] || null ]);
+        // Back pair: [N - 2k - 1, 2k + 2] (1-indexed, so 0-indexed is N - 2k - 2, 2k + 1)
+        backPairs.push([ bookletPages[n - 2*k - 2] || null, bookletPages[2*k + 1] || null ]);
       }
+      
+      const pairsPerRow = cols / 2;
+      const pairsPerSheetFront = rows * pairsPerRow;
+      
+      for (let i = 0; i < numPairs; i += pairsPerSheetFront) {
+        const sheetFront = [];
+        const sheetBack = [];
+        
+        for (let r = 0; r < rows; r++) {
+          const rowFrontPairs = [];
+          const rowBackPairs = [];
+          
+          for (let c = 0; c < pairsPerRow; c++) {
+             const pairIndex = i + r * pairsPerRow + c;
+             const fPair = (pairIndex < numPairs) ? frontPairs[pairIndex] : [null, null];
+             const bPair = (pairIndex < numPairs) ? backPairs[pairIndex] : [null, null];
+             rowFrontPairs.push(fPair);
+             rowBackPairs.push(bPair);
+          }
+          
+          // Front side: pairs in reverse order (Pair 0 on the far right of front sheet), [outerPage, innerPage]
+          rowFrontPairs.reverse();
+          rowFrontPairs.forEach(pair => {
+            sheetFront.push(pair[0]);
+            sheetFront.push(pair[1]);
+          });
+          
+          // Back side (Duplex Horizontal Flip):
+          // Pairs in forward order (Pair 0 on the far left of back side, backing Pair 0 on the front)
+          // Each pair is [innerPage, outerPage] so innerPage (e.g. Page 2) backs Page 1, and outerPage backs Back Cover!
+          rowBackPairs.forEach(pair => {
+            sheetBack.push(pair[1]);
+            sheetBack.push(pair[0]);
+          });
+        }
+        
+        this.sheets.push({
+          sheetNum: this.sheets.length + 1,
+          front: sheetFront,
+          back: sheetBack,
+        });
+      }
+      
+    } else {
+      // --- STANDARD N-UP LOGIC ---
+      const n = this.pages.length;
+      for (let i = 0; i < n; i += pps * 2) {
+        let sheetFront = [];
+        let sheetBack = [];
 
-      this.sheets.push({
-        sheetNum: this.sheets.length + 1,
-        front,
-        back,
-      });
+        for (let j = 0; j < pps; j++) {
+          sheetFront.push(this.pages[i + j] || null);
+        }
+        for (let j = 0; j < pps; j++) {
+          sheetBack.push(this.pages[i + pps + j] || null);
+        }
+
+        // Reverse back rows horizontally
+        let reversedBack = [];
+        for (let r = 0; r < rows; r++) {
+          const rowStart = r * cols;
+          const rowSlice = sheetBack.slice(rowStart, rowStart + cols);
+          rowSlice.reverse();
+          reversedBack.push(...rowSlice);
+        }
+
+        this.sheets.push({
+          sheetNum: this.sheets.length + 1,
+          front: sheetFront,
+          back: reversedBack,
+        });
+      }
     }
 
     this.currentSheetIdx = Math.min(
@@ -567,6 +514,7 @@ const App = {
     s.showMarks = document.getElementById('show-marks')?.checked ?? true;
     s.showPunch = document.getElementById('show-punch')?.checked ?? true;
     s.showNums  = document.getElementById('show-nums')?.checked  ?? true;
+    s.showEmpty = document.getElementById('show-empty')?.checked ?? false;
 
     // Fit canvas to available space
     const wrap  = document.getElementById('canvas-wrap');
@@ -594,7 +542,7 @@ const App = {
     const sheet   = this.sheets[this.currentSheetIdx];
     const slots   = this.currentSide === 'front' ? sheet.front : sheet.back;
 
-    this._renderSheet(ctx, slots, this.currentSide, pxPerIn, dispW, dispH);
+    this._renderSheet(ctx, slots, this.currentSide, pxPerIn, dispW, dispH, false);
     this._updatePreviewUI(sheet);
     this.updateStats();
   },
@@ -607,8 +555,9 @@ const App = {
    * @param {number} pxPerIn
    * @param {number} W     - canvas display width
    * @param {number} H     - canvas display height
+   * @param {boolean} isExport - true when rasterizing for print/PDF export
    */
-  _renderSheet(ctx, slots, side, pxPerIn, W, H) {
+  _renderSheet(ctx, slots, side, pxPerIn, W, H, isExport = false) {
     const s = this.settings;
     const g = this.grid;
 
@@ -616,10 +565,12 @@ const App = {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
-    // ── Sheet edge indicator ──
-    ctx.strokeStyle = 'rgba(0,0,0,0.10)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0.5, 0.5, W-1, H-1);
+    // ── Sheet edge indicator (interactive preview only) ──
+    if (!isExport) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.10)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, W-1, H-1);
+    }
 
     // ── Page cells ──
     slots.forEach((pageRef, i) => {
@@ -633,67 +584,69 @@ const App = {
       const pgW   = s.pageW * pxPerIn;
       const pgH   = s.pageH * pxPerIn;
 
-      // Bleed zone tint
-      if (s.showBleed && s.bleed > 0) {
+      // Bleed zone tint (interactive preview only)
+      if (!isExport && s.showBleed && s.bleed > 0) {
         ctx.fillStyle = 'rgba(255,220,180,0.20)';
         ctx.fillRect(cellX, cellY, g.cellW*pxPerIn, g.cellH*pxPerIn);
       }
 
       // Page content
       if (pageRef && pageRef.canvas) {
+        if (s.bleed > 0 && pageRef.edges) {
+          const e = pageRef.edges;
+          ctx.fillStyle = e.t; ctx.fillRect(pgX, cellY, pgW, blPx);
+          ctx.fillStyle = e.b; ctx.fillRect(pgX, pgY + pgH, pgW, blPx);
+          ctx.fillStyle = e.l; ctx.fillRect(cellX, pgY, blPx, pgH);
+          ctx.fillStyle = e.r; ctx.fillRect(pgX + pgW, pgY, blPx, pgH);
+          
+          ctx.fillStyle = this._blendColors(e.t, e.l); ctx.fillRect(cellX, cellY, blPx, blPx);
+          ctx.fillStyle = this._blendColors(e.t, e.r); ctx.fillRect(pgX + pgW, cellY, blPx, blPx);
+          ctx.fillStyle = this._blendColors(e.b, e.l); ctx.fillRect(cellX, pgY + pgH, blPx, blPx);
+          ctx.fillStyle = this._blendColors(e.b, e.r); ctx.fillRect(pgX + pgW, pgY + pgH, blPx, blPx);
+        }
+
         ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.beginPath();
         ctx.rect(pgX, pgY, pgW, pgH);
         ctx.clip();
         ctx.drawImage(pageRef.canvas, pgX, pgY, pgW, pgH);
         ctx.restore();
-
-        // Hasticks special overlay
-        if (pageRef.isHasticks) {
-          ctx.strokeStyle = 'rgba(212,175,55,0.65)';
-          ctx.lineWidth   = 2;
-          ctx.strokeRect(pgX + 1, pgY + 1, pgW - 2, pgH - 2);
-
-          // Gold badge
-          const badgeH = Math.max(14, pgH * 0.065);
-          const badgeY = pgY;
-          ctx.fillStyle = 'rgba(212,175,55,0.92)';
-          ctx.fillRect(pgX, badgeY, pgW, badgeH);
-          ctx.fillStyle = '#000';
-          ctx.font = `700 ${badgeH * 0.55}px Inter, sans-serif`;
-          ctx.textAlign    = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('★ HASTICKS — Inner Back Cover', pgX + pgW/2, badgeY + badgeH/2);
-        }
       } else {
         // Empty slot
-        ctx.fillStyle   = '#f4f4f7';
-        ctx.fillRect(pgX, pgY, pgW, pgH);
-        ctx.strokeStyle = '#ddd';
-        ctx.lineWidth   = 0.75;
-        ctx.setLineDash([5, 5]);
-        ctx.strokeRect(pgX + 0.5, pgY + 0.5, pgW - 1, pgH - 1);
-        ctx.setLineDash([]);
+        if (!isExport && s.showEmpty) {
+          ctx.fillStyle   = '#f4f4f7';
+          ctx.fillRect(pgX, pgY, pgW, pgH);
+          ctx.strokeStyle = '#ddd';
+          ctx.lineWidth   = 0.75;
+          ctx.setLineDash([5, 5]);
+          ctx.strokeRect(pgX + 0.5, pgY + 0.5, pgW - 1, pgH - 1);
+          ctx.setLineDash([]);
 
-        // X cross
-        ctx.strokeStyle = '#d0d0d8';
-        ctx.lineWidth   = 0.5;
-        ctx.beginPath();
-        ctx.moveTo(pgX, pgY);           ctx.lineTo(pgX+pgW, pgY+pgH);
-        ctx.moveTo(pgX+pgW, pgY);       ctx.lineTo(pgX, pgY+pgH);
-        ctx.stroke();
+          // X cross
+          ctx.strokeStyle = '#d0d0d8';
+          ctx.lineWidth   = 0.5;
+          ctx.beginPath();
+          ctx.moveTo(pgX, pgY);           ctx.lineTo(pgX+pgW, pgY+pgH);
+          ctx.moveTo(pgX+pgW, pgY);       ctx.lineTo(pgX, pgY+pgH);
+          ctx.stroke();
 
-        ctx.fillStyle    = '#b8b8c0';
-        ctx.font         = `500 ${Math.max(8, pgW*0.08)}px Inter, sans-serif`;
-        ctx.textAlign    = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('EMPTY', pgX+pgW/2, pgY+pgH/2);
+          ctx.fillStyle    = '#b8b8c0';
+          ctx.font         = `500 ${Math.max(8, pgW*0.08)}px Inter, sans-serif`;
+          ctx.textAlign    = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('EMPTY', pgX+pgW/2, pgY+pgH/2);
+        } else {
+          // Clean unprinted paper (no grey fill, no text, no cross)
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cellX, cellY, g.cellW * pxPerIn, g.cellH * pxPerIn);
+        }
       }
 
-      // Page number
-      if (s.showNums && pageRef && !pageRef.isHasticks) {
-        const allUser = this.pages.filter(p => !p.isHasticks);
-        const pIdx    = allUser.indexOf(pageRef);
+      // Page number (interactive preview only, never burned onto print export)
+      if (!isExport && s.showNums && pageRef) {
+        const pIdx = this.pages.indexOf(pageRef);
         if (pIdx >= 0) {
           ctx.fillStyle    = 'rgba(0,0,0,0.28)';
           ctx.font         = `700 ${Math.max(7, pgW*0.055)}px Inter, sans-serif`;
@@ -704,19 +657,21 @@ const App = {
       }
 
       // Crop marks
-      if (s.showMarks) {
+      if (s.showMarks && (pageRef || !isExport)) {
         this._drawCropMarks(ctx, pgX, pgY, pgW, pgH,
           MARK_LEN * pxPerIn, MARK_GAP * pxPerIn);
       }
     });
 
-    // Punch guide
+    // Punch / Staple guide
     if (s.showPunch) {
       this._drawPunchGuide(ctx, side, W, H, pxPerIn);
     }
 
-    // Sheet footer label
-    this._drawSheetLabel(ctx, W, H);
+    // Sheet footer label (preview only)
+    if (!isExport) {
+      this._drawSheetLabel(ctx, W, H);
+    }
   },
 
   /** Draw 4-corner crop marks (8 lines total) */
@@ -747,11 +702,51 @@ const App = {
     ctx.restore();
   },
 
-  /**
-   * Draw punch/drill guide crosshair on the binding edge.
-   * Front → center-left  |  Back → center-right
-   */
   _drawPunchGuide(ctx, side, W, H, pxPerIn) {
+    const impMode = document.getElementById('imposition-mode')?.value || 'standard';
+    const cols = this.grid?.cols || 1;
+
+    if (impMode === 'saddle' && cols % 2 === 0) {
+      // Draw fold/staple line down the center of EVERY pair
+      const pairsPerRow = cols / 2;
+      const cellW_px = this.grid.cellW * pxPerIn;
+      const startX = this.grid.offsetX * pxPerIn;
+      
+      for (let i = 0; i < pairsPerRow; i++) {
+        // The staple line is in the middle of the pair (between left and right pages)
+        const lineX = startX + (i * 2 + 1) * cellW_px;
+
+        ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([15, 15]);
+        ctx.beginPath();
+        ctx.moveTo(lineX, 0);
+        ctx.lineTo(lineX, H);
+        ctx.stroke();
+        
+        // Draw small staple markers
+        ctx.setLineDash([]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#cc0000';
+        
+        // Top staple
+        ctx.beginPath();
+        ctx.moveTo(lineX, H * 0.25 - 20);
+        ctx.lineTo(lineX, H * 0.25 + 20);
+        ctx.stroke();
+        
+        // Bottom staple
+        ctx.beginPath();
+        ctx.moveTo(lineX, H * 0.75 - 20);
+        ctx.lineTo(lineX, H * 0.75 + 20);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+      return;
+    }
+
     const r     = PUNCH_R * pxPerIn;
     const edge  = this.settings.bindingEdge;
     let cx;
@@ -847,14 +842,25 @@ const App = {
 
       // Build ordered list of (sheet, side) pairs
       const pdfPages = [];
-      if (order === 'fronts_backs') {
+      if (order === 'fronts_only') {
         this.sheets.forEach(sh => pdfPages.push({ sh, side:'front' }));
-        this.sheets.forEach(sh => pdfPages.push({ sh, side:'back'  }));
-      } else {
+      } else if (order === 'smart_omit') {
+        this.sheets.forEach(sh => {
+          pdfPages.push({ sh, side:'front' });
+          const hasBack = sh.back && sh.back.some(slot => slot !== null);
+          if (hasBack) {
+            pdfPages.push({ sh, side:'back' });
+          }
+        });
+      } else if (order === 'interleaved') {
         this.sheets.forEach(sh => {
           pdfPages.push({ sh, side:'front' });
           pdfPages.push({ sh, side:'back'  });
         });
+      } else {
+        // fronts_backs (default duplex)
+        this.sheets.forEach(sh => pdfPages.push({ sh, side:'front' }));
+        this.sheets.forEach(sh => pdfPages.push({ sh, side:'back'  }));
       }
 
       // Temporarily store current view so we can restore after export
@@ -885,7 +891,7 @@ const App = {
         const savedPunch = s.showPunch;
         if (doVector) { s.showMarks = false; s.showPunch = false; }
 
-        this._renderSheet(octx, slots, side, dpi, canvasW, canvasH);
+        this._renderSheet(octx, slots, side, dpi, canvasW, canvasH, true);
 
         s.showMarks = savedMarks;
         s.showPunch = savedPunch;
@@ -902,15 +908,16 @@ const App = {
           this._pdfCropMarks(pdfPage, slots, s, sheetHpt);
         }
 
-        // Add vector punch guide on top
+        // Add vector punch/staple guide on top
         if (doVector && savedPunch) {
           this._pdfPunchGuide(pdfPage, side, s, sheetWpt, sheetHpt);
         }
       }
 
-      // Restore navigation state
+      // Restore navigation state and refresh preview
       this.currentSheetIdx = savedIdx;
       this.currentSide     = savedSide;
+      this.renderPreview();
 
       // Add CMYK OutputIntent
       if (doCMYK) this._addOutputIntent(pdfDoc, PDFName, PDFString);
@@ -919,15 +926,28 @@ const App = {
       const pdfBytes = await pdfDoc.save();
       this.hideProgress();
 
-      // Trigger download
-      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement('a');
-      a.href     = url;
-      a.download = filename + '.pdf';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+      const outName = filename.endsWith('.pdf') ? filename : filename + '.pdf';
+      const blob    = new Blob([pdfBytes], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const sizeStr = (pdfBytes.byteLength / (1024 * 1024)).toFixed(2) + ' MB';
+
+      // Show result modal immediately with preview & 1-click open/save buttons
+      this._showExportResultModal({
+        type: 'pdf',
+        filename: outName,
+        blobUrl,
+        bytes: pdfBytes,
+        sizeStr,
+        details: `${this.sheets.length} Sheet(s) · ${pdfPages.length} PDF Pages · ${dpi} DPI · CMYK SWOP v2`,
+      });
+
+      // Also trigger file saving
+      await this._saveFileUniversal({
+        bytes: pdfBytes,
+        filename: outName,
+        mimeType: 'application/pdf',
+        description: 'PDF Document (.pdf)'
+      });
 
     } catch (err) {
       this.hideProgress();
@@ -936,6 +956,130 @@ const App = {
     } finally {
       document.getElementById('export-btn').disabled = false;
     }
+  },
+
+  /**
+   * Universal file saving helper
+   * Uses File System Access API (showSaveFilePicker) when available,
+   * with fallback to Blob URL + anchor download.
+   */
+  async _saveFileUniversal({ bytes, dataUrl, filename, mimeType, description }) {
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const ext = filename.includes('.') ? '.' + filename.split('.').pop() : '';
+        const opts = {
+          suggestedName: filename,
+          types: [{
+            description: description || 'Document',
+            accept: { [mimeType]: [ext] }
+          }]
+        };
+        const handle = await window.showSaveFilePicker(opts);
+        const writable = await handle.createWritable();
+        await writable.write(bytes);
+        await writable.close();
+        return { success: true, method: 'picker' };
+      } catch (err) {
+        if (err.name === 'AbortError') return { success: false, cancelled: true };
+        console.warn('showSaveFilePicker not permitted, falling back:', err);
+      }
+    }
+
+    try {
+      const blob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: mimeType });
+      const url  = dataUrl || URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        if (a.parentNode) document.body.removeChild(a);
+      }, 2000);
+      return { success: true, method: 'anchor', blobUrl: url };
+    } catch (e) {
+      console.warn('Anchor download failed:', e);
+      return { success: false, error: e };
+    }
+  },
+
+  /**
+   * Open the Export result modal with direct action buttons
+   */
+  _showExportResultModal({ type, filename, blobUrl, dataUrl, bytes, sizeStr, details }) {
+    const modal = document.getElementById('export-result-modal');
+    const icon  = document.getElementById('pm-export-modal-icon');
+    const title = document.getElementById('pm-export-modal-title');
+    const sub   = document.getElementById('pm-export-modal-sub');
+    const cont  = document.getElementById('pm-export-modal-content');
+    if (!modal || !cont) return;
+
+    this._lastExportData = { type, filename, blobUrl, dataUrl, bytes, mimeType: 'application/pdf' };
+
+    if (icon)  icon.innerHTML = '&#128196;';
+    if (title) title.textContent = 'PDF Ready for Printing!';
+    if (sub)   sub.textContent = 'Your print-ready imposition PDF has been generated';
+
+    cont.innerHTML = `
+      <div class="pm-export-summary-card">
+        <div class="pm-export-file-badge">
+          <span>&#128190; ${filename}</span>
+          <span class="accent">${sizeStr || ''}</span>
+        </div>
+        <div class="pm-export-meta-row">
+          <span>${details || ''}</span>
+          <span class="green">&#10003; Ready</span>
+        </div>
+      </div>
+
+      <div class="pm-export-actions">
+        <button class="pm-export-btn-primary" onclick="App._openLastExportInNewTab()">
+          <span>&#128065;</span> Open in New Window / Viewer
+        </button>
+        <div class="pm-export-btn-row">
+          <button class="btn btn-secondary" onclick="App._saveLastExportDialog()">
+            <span>&#128190;</span> Save As (.pdf)
+          </button>
+          <a class="btn btn-secondary" href="${blobUrl}" download="${filename}" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <span>&#11015;</span> Direct Download
+          </a>
+        </div>
+      </div>
+
+      <div class="pm-export-tip">
+        <span>&#8505;</span>
+        <div>
+          <b>Opening Instructions:</b> Click <b>Open in New Window</b> to view and print immediately.<br>
+          If your browser saved the file with a random name or missing extension, simply rename the file to add <b>.pdf</b> at the end.
+        </div>
+      </div>
+    `;
+
+    modal.style.display = 'flex';
+  },
+
+  _openLastExportInNewTab() {
+    if (!this._lastExportData) return;
+    const url = this._lastExportData.blobUrl;
+    if (url) window.open(url, '_blank');
+  },
+
+  async _saveLastExportDialog() {
+    if (!this._lastExportData) return;
+    const { bytes, filename, mimeType } = this._lastExportData;
+    await this._saveFileUniversal({
+      bytes,
+      filename,
+      mimeType,
+      description: 'PDF Document'
+    });
+  },
+
+  closeExportModal(e) {
+    if (e && e.target !== document.getElementById('export-result-modal')) return;
+    const modal = document.getElementById('export-result-modal');
+    if (modal) modal.style.display = 'none';
   },
 
   /** Convert canvas to JPEG Uint8Array */
@@ -955,7 +1099,7 @@ const App = {
     const black   = PDFLib.rgb(0, 0, 0);
 
     slots.forEach((pageRef, i) => {
-      if (pageRef === undefined) return;
+      if (!pageRef) return;
       const col   = i % g.cols;
       const row   = Math.floor(i / g.cols);
       const cellX = (g.offsetX + col * g.cellW) * IN_TO_PT;
@@ -980,8 +1124,40 @@ const App = {
     });
   },
 
-  /** Add vector punch guide to a PDF page */
+  /** Add vector punch / staple guide to a PDF page */
   _pdfPunchGuide(pdfPage, side, s, sheetWpt, sheetHpt) {
+    const impMode = document.getElementById('imposition-mode')?.value || 'standard';
+    const cols = this.grid?.cols || 1;
+
+    if (impMode === 'saddle' && cols % 2 === 0) {
+      const pairsPerRow = cols / 2;
+      const cellW_pt = this.grid.cellW * IN_TO_PT;
+      const startX_pt = this.grid.offsetX * IN_TO_PT;
+      const red = PDFLib.rgb(0.8, 0, 0);
+
+      for (let i = 0; i < pairsPerRow; i++) {
+        const lineX = startX_pt + (i * 2 + 1) * cellW_pt;
+
+        // Top margin staple tick mark
+        pdfPage.drawLine({
+          start: { x: lineX, y: sheetHpt - 18 },
+          end:   { x: lineX, y: sheetHpt },
+          thickness: 1,
+          color: red,
+          opacity: 0.6
+        });
+        // Bottom margin staple tick mark
+        pdfPage.drawLine({
+          start: { x: lineX, y: 0 },
+          end:   { x: lineX, y: 18 },
+          thickness: 1,
+          color: red,
+          opacity: 0.6
+        });
+      }
+      return;
+    }
+
     const r    = PUNCH_R * IN_TO_PT;
     const edge = s.bindingEdge;
     let cx;
@@ -1113,13 +1289,9 @@ const App = {
     if (det && sheet) {
       const slots  = this.currentSide==='front' ? sheet.front : sheet.back;
       const filled = slots.filter(s=>s!==null).length;
-      const hasH   = slots.some(s=>s?.isHasticks);
       det.innerHTML = `
         <div class="detail-row"><span>Filled slots</span><span>${filled} / ${this.grid.pps}</span></div>
         <div class="detail-row"><span>Empty slots</span><span>${this.grid.pps - filled}</span></div>
-        <div class="detail-row"><span>Hasticks page</span><span class="${hasH?'green':''}">
-          ${hasH ? '★ Present (inner back cover)' : 'Not on this side'}
-        </span></div>
         <div class="detail-row"><span>Binding edge</span><span>${this.settings.bindingEdge.charAt(0).toUpperCase()+this.settings.bindingEdge.slice(1)}</span></div>
         <div class="detail-row"><span>Punch guide</span><span>${this.currentSide==='front'?'Center-Left':'Center-Right'}</span></div>
       `;
@@ -1137,11 +1309,10 @@ const App = {
   },
 
   updateStats() {
-    const userPg = this.pages.filter(p=>!p.isHasticks).length;
-    const total  = userPg + 1; // +1 Hasticks
+    const total = this.pages.length;
 
     const set = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
-    set('stat-pages',     `${userPg} + ★`);
+    set('stat-pages',     `${total}`);
     set('stat-grid',      this.grid ? `${this.grid.cols}×${this.grid.rows}` : '—');
     set('stat-pps',       this.grid ? this.grid.pps : '—');
     set('stat-sheets',    this.sheets.length > 0 ? this.sheets.length : '—');
@@ -1151,7 +1322,7 @@ const App = {
       : '—');
 
     const hdr = document.getElementById('page-count-header');
-    if (hdr) hdr.textContent = total > 1 ? `${total} pages  ·  ${this.sheets.length} sheets` : '';
+    if (hdr) hdr.textContent = total > 0 ? `${total} page${total>1?'s':''}  ·  ${this.sheets.length} sheet${this.sheets.length>1?'s':''}` : '';
   },
 
   updateGridInfo() {
@@ -1182,12 +1353,10 @@ const App = {
   updateExportSummary() {
     const el = document.getElementById('export-summary');
     if (!el) return;
-    const userPg = this.pages.filter(p=>!p.isHasticks).length;
+    const total = this.pages.length;
     const g = this.grid || { cols:0, rows:0, pps:0 };
     el.innerHTML = `
-      <div class="detail-row"><span>User pages</span><span>${userPg}</span></div>
-      <div class="detail-row"><span>Hasticks page</span><span class="accent">1 ★ (locked)</span></div>
-      <div class="detail-row"><span>Total pages</span><span>${userPg+1}</span></div>
+      <div class="detail-row"><span>Total pages</span><span>${total}</span></div>
       <div class="detail-row"><span>Grid</span><span>${g.cols} × ${g.rows} = ${g.pps} /sheet</span></div>
       <div class="detail-row"><span>Physical sheets</span><span>${this.sheets.length}</span></div>
       <div class="detail-row"><span>PDF pages (×2)</span><span class="green">${this.sheets.length*2}</span></div>
@@ -1202,7 +1371,7 @@ const App = {
     const countLbl= document.getElementById('pages-count-label');
     if (!grid) return;
 
-    const userPages = this.pages.filter(p=>!p.isHasticks);
+    const userPages = this.pages;
 
     if (!userPages.length) {
       grid.innerHTML       = '';
@@ -1230,10 +1399,101 @@ const App = {
       cx.drawImage(page.canvas, 0, 0, tw, th);
       div.appendChild(cv);
 
+      const isFront = (i === 0);
+      const isBack  = (i === userPages.length - 1 && userPages.length >= 2);
+
+      // Cover badge
+      if (isFront) {
+        const badge = document.createElement('div');
+        badge.className = 'cover-badge front-cover-badge';
+        badge.textContent = 'Front Cover';
+        div.appendChild(badge);
+      } else if (isBack) {
+        const badge = document.createElement('div');
+        badge.className = 'cover-badge back-cover-badge';
+        badge.textContent = 'Back Cover';
+        div.appendChild(badge);
+      }
+
+      // Quick actions on hover
+      const actions = document.createElement('div');
+      actions.className = 'thumb-actions';
+
+      if (!isFront) {
+        const btnFront = document.createElement('button');
+        btnFront.className = 'thumb-action-btn';
+        btnFront.title = 'Set as Front Cover (Move to 1st)';
+        btnFront.textContent = '⤒ Front';
+        btnFront.onclick = (e) => {
+          e.stopPropagation();
+          this.setAsFrontCover(i);
+        };
+        actions.appendChild(btnFront);
+      }
+
+      if (!isBack && userPages.length >= 2) {
+        const btnBack = document.createElement('button');
+        btnBack.className = 'thumb-action-btn';
+        btnBack.title = 'Set as Back Cover (Move to Last)';
+        btnBack.textContent = '⤓ Back';
+        btnBack.onclick = (e) => {
+          e.stopPropagation();
+          this.setAsBackCover(i);
+        };
+        actions.appendChild(btnBack);
+      }
+      div.appendChild(actions);
+
       const num = document.createElement('div');
       num.className   = 'thumb-num';
-      num.textContent = i+1;
+      let label = `${i + 1}`;
+      if (isFront) label = 'FC';
+      else if (isBack) label = 'BC';
+      else if (i === 1 && userPages.length >= 3) label = `2 (IFC)`;
+      num.textContent = page.isBlank ? `${label} [Blank]` : label;
       div.appendChild(num);
+
+      const delBtn = document.createElement('div');
+      delBtn.className = 'thumb-delete';
+      delBtn.textContent = '×';
+      delBtn.title = 'Remove page';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.removePage(i);
+      };
+      div.appendChild(delBtn);
+
+      div.draggable = true;
+      div.addEventListener('dragstart', e => {
+        e.stopPropagation();
+        e.dataTransfer.setData('text/plain', i);
+        e.dataTransfer.effectAllowed = 'move';
+        div.style.opacity = '0.5';
+      });
+      div.addEventListener('dragend', e => {
+        e.stopPropagation();
+        div.style.opacity = '1';
+      });
+      div.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        div.style.boxShadow = '0 0 0 2px #50a8ff inset';
+      });
+      div.addEventListener('dragleave', e => {
+        e.stopPropagation();
+        div.style.boxShadow = '';
+      });
+      div.addEventListener('drop', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        div.style.boxShadow = '';
+        const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+        const toIdx = i;
+        if (fromIdx !== toIdx && !isNaN(fromIdx)) {
+           this.reorderPage(fromIdx, toIdx);
+        }
+      });
 
       grid.appendChild(div);
     });
@@ -1246,6 +1506,10 @@ const App = {
       '4.5x6_12x18':    { pageW:6,   pageH:4.5, sheetW:12, sheetH:18 },
       '5.5x8.5_11x17':  { pageW:5.5, pageH:8.5, sheetW:11, sheetH:17 },
       '5.5x8.5_12x18':  { pageW:5.5, pageH:8.5, sheetW:12, sheetH:18 },
+      'A4_P_18x12':     { pageW:8.27, pageH:11.69, sheetW:18, sheetH:12, bleed:0.3 },
+      'A4_P_19x13':     { pageW:8.27, pageH:11.69, sheetW:19, sheetH:13, bleed:0.3 },
+      'A4_L_12x18':     { pageW:11.69, pageH:8.27, sheetW:12, sheetH:18, bleed:0.3 },
+      'A4_L_13x19':     { pageW:11.69, pageH:8.27, sheetW:13, sheetH:19, bleed:0.3 },
       '3x5_12x18':      { pageW:3,   pageH:5,   sheetW:12, sheetH:18 },
       '2.5x3.5_12x18':  { pageW:2.5, pageH:3.5, sheetW:12, sheetH:18 },
     };
@@ -1254,6 +1518,10 @@ const App = {
     document.getElementById('page-h').value  = p.pageH;
     document.getElementById('sheet-w').value = p.sheetW;
     document.getElementById('sheet-h').value = p.sheetH;
+    if (p.bleed !== undefined) {
+      const bleedEl = document.getElementById('bleed');
+      if (bleedEl) bleedEl.value = p.bleed;
+    }
     this.onSettingsChange();
   },
 
@@ -1303,11 +1571,6 @@ const App = {
     // Check library readiness
     this._checkLibraries();
 
-    // Build Hasticks page
-    this.buildHasticksCanvas(480, 720);
-    // Defer thumb render until fonts are ready
-    document.fonts.ready.then(() => this.renderHasticksThumb());
-
     // Initial grid calc
     this.computeGrid();
     this.updateGridInfo();
@@ -1332,7 +1595,7 @@ const App = {
     ['binding-edge'].forEach(id => {
       document.getElementById(id)?.addEventListener('change', () => this.onSettingsChange());
     });
-    ['show-bleed','show-marks','show-punch','show-nums'].forEach(id => {
+    ['show-bleed','show-marks','show-punch','show-nums','show-empty'].forEach(id => {
       document.getElementById(id)?.addEventListener('change', () => this.renderPreview());
     });
 
@@ -1344,10 +1607,14 @@ const App = {
       this.goToStep(Math.min(4, this.currentStep + 1));
     });
 
+    // Keyboard shortcut: Escape closes modal
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') this.closeExportModal();
+    });
+
     // Resize handler
     window.addEventListener('resize', () => {
       if (this.sheets.length) this.renderPreview();
-      this.renderHasticksThumb();
     });
   },
 
@@ -1404,31 +1671,79 @@ const App = {
 
   /** Spread state */
   magCurrentSpread: 0,
-  _magPages:        [],   // ordered user pages in reading order
+  _magSpreads:      [],   // Array of {left, right, leftNum, rightNum, label}
   _magTotalSpreads: 0,
   _magFlipping:     false,
   _magKeyHandler:   null,
 
   /**
-   * Build the reading-order page list and open the magazine viewer.
-   * Spread 0 = cover (right page only, left is blank back cover).
-   * Spreads 1..N = pairs of pages.
+   * Build the true-to-life magazine spread list and open the virtual viewer.
+   * Spread 0: Closed Front Cover [null, Front Cover] (Right side)
+   * Interior Spreads: Pairs [Inside Front, Page 3] ... [Interior Page, Inside Back Cover]
+   * Final Spread: Closed Back Cover [Back Cover, null] (Left side)
    */
   openMagazine() {
-    const userPages = this.pages.filter(p => !p.isHasticks);
-    if (!userPages.length) return;
+    if (!this.pages.length) return;
 
-    // Reading order: all user pages in sequence
-    this._magPages = userPages;
+    const U = this.pages.length;
+    const frontCover = this.pages[0];
+    const backCover  = U >= 2 ? this.pages[U - 1] : null;
+    const innerUserPages = U >= 3 ? this.pages.slice(1, U - 1) : [];
 
-    // Spread count:
-    // Spread 0 = cover (page 1 right-side, blank left)
-    // Spreads 1..N = pairs of pages (pages 2-3, 4-5, …)
-    // If even total, last spread is (last page left, blank right)
-    const n = this._magPages.length;
-    // Total spreads = 1 (cover) + ceil((n-1) / 2)
-    this._magTotalSpreads = 1 + Math.ceil((n - 1) / 2);
+    const spreads = [];
 
+    // 1. Closed Front Cover Spread (Page 1 on right)
+    spreads.push({
+      left: null,
+      right: frontCover,
+      leftNum: null,
+      rightNum: 'Front Cover',
+      label: 'Front Cover (Outside Front)'
+    });
+
+    // 2. Interior Spreads
+    let interiorPages = [...innerUserPages];
+    if (interiorPages.length % 2 !== 0) {
+      interiorPages.push(null);
+    }
+
+    const getPageBadge = (p) => {
+      if (!p) return 'Blank';
+      const idx = this.pages.indexOf(p);
+      if (idx === 0) return 'Front Cover';
+      if (idx === this.pages.length - 1 && this.pages.length >= 2) return 'Back Cover';
+      return `Page ${idx + 1}`;
+    };
+
+    for (let i = 0; i < interiorPages.length; i += 2) {
+      const pLeft  = interiorPages[i];
+      const pRight = interiorPages[i + 1] || null;
+
+      const lNum = getPageBadge(pLeft);
+      const rNum = getPageBadge(pRight);
+
+      spreads.push({
+        left: pLeft,
+        right: pRight,
+        leftNum: lNum,
+        rightNum: rNum,
+        label: `${lNum}  ·  ${rNum}`
+      });
+    }
+
+    // 3. Closed Back Cover Spread (User's chosen back cover sheet on left)
+    if (backCover) {
+      spreads.push({
+        left: backCover,
+        right: null,
+        leftNum: 'Back Cover',
+        rightNum: null,
+        label: 'Back Cover (Outside Back)'
+      });
+    }
+
+    this._magSpreads = spreads;
+    this._magTotalSpreads = spreads.length;
     this.magCurrentSpread = 0;
 
     // Size the book to fit the available space
@@ -1448,7 +1763,7 @@ const App = {
     this._magKeyHandler = (e) => {
       if (e.key === 'ArrowRight' || e.key === 'PageDown') this.magNextSpread();
       if (e.key === 'ArrowLeft'  || e.key === 'PageUp')   this.magPrevSpread();
-      if (e.key === 'Escape')                               this.closeMagazine();
+      if (e.key === 'Escape')                             this.closeMagazine();
     };
     window.addEventListener('keydown', this._magKeyHandler);
   },
@@ -1478,15 +1793,9 @@ const App = {
     const avW = stage.clientWidth  - 52 * 2 - 48; // subtract nav buttons + padding
     const avH = stage.clientHeight - 20;
 
-    let sumAspect = 0;
-    let count = 0;
-    for (const p of this._magPages) {
-      if (p && p.canvas) {
-        sumAspect += p.canvas.height / p.canvas.width;
-        count++;
-      }
-    }
-    let pageAspect = count > 0 ? (sumAspect / count) : (this.settings.pageH / this.settings.pageW);
+    let magPageW = this.settings.pageW || 4;
+    let magPageH = this.settings.pageH || 6;
+    let pageAspect = magPageH / magPageW;
 
     const spineW = 10;
 
@@ -1521,7 +1830,6 @@ const App = {
     if (flipCard) {
       flipCard.style.width  = pageW + 'px';
       flipCard.style.height = pageH + 'px';
-      // Position: starts at the right edge of left page
       flipCard.style.left   = pageW + 'px'; // right half of book
       flipCard.style.transformOrigin = 'left center';
     }
@@ -1564,21 +1872,16 @@ const App = {
 
   /**
    * 3D flip animation between spreads.
-   * We pre-render both the departing and arriving pages onto the flip card,
-   * trigger CSS animation, then swap in the real canvases after it completes.
    */
   _magAnimate(targetSpread, direction) {
     this._magFlipping = true;
     const ANIM_MS = 420;
 
-    const flipCard        = document.getElementById('mag-flip-card');
-    const flipFront       = document.getElementById('mag-flip-canvas-front');
-    const flipBack        = document.getElementById('mag-flip-canvas-back');
-    const canvasLeft      = document.getElementById('mag-canvas-left');
-    const canvasRight     = document.getElementById('mag-canvas-right');
+    const flipCard    = document.getElementById('mag-flip-card');
+    const flipFront   = document.getElementById('mag-flip-canvas-front');
+    const flipBack    = document.getElementById('mag-flip-canvas-back');
 
     if (!flipCard || !flipFront || !flipBack) {
-      // Fallback: instant switch
       this.magCurrentSpread = targetSpread;
       this._magRenderSpread(targetSpread);
       this._magUpdateInfo();
@@ -1586,77 +1889,49 @@ const App = {
       return;
     }
 
-    // For forward flip: the turning leaf shows the right page of current spread (front)
-    //  and left page of next spread (back).
-    // For backward flip: the turning leaf shows the left page of current spread (front)
-    //  and right page of previous spread (back).
     const [curL, curR] = this._magGetSpreadPages(this.magCurrentSpread);
     const [nxtL, nxtR] = this._magGetSpreadPages(targetSpread);
 
     if (direction === 'forward') {
-      // Flip card placed on RIGHT side, turns from right to left
-      this._magDrawPageOnCanvas(flipFront, curR);  // departing right page
-      this._magDrawPageOnCanvas(flipBack,  nxtL);  // arriving left page of next spread
+      this._magDrawPageOnCanvas(flipFront, curR);
+      this._magDrawPageOnCanvas(flipBack,  nxtL);
       flipCard.style.left          = this._magPageW + 'px';
       flipCard.style.transformOrigin = 'left center';
     } else {
-      // Flip card placed on LEFT side, turns from left to right
-      this._magDrawPageOnCanvas(flipFront, curL);   // departing left page
-      this._magDrawPageOnCanvas(flipBack,  nxtR);   // arriving right page of prev spread
+      this._magDrawPageOnCanvas(flipFront, curL);
+      this._magDrawPageOnCanvas(flipBack,  nxtR);
       flipCard.style.left          = '0px';
       flipCard.style.transformOrigin = 'right center';
     }
 
-    // Show flip card
     flipCard.classList.remove('flip-forward', 'flip-backward', 'animating');
     void flipCard.offsetWidth; // force reflow
     flipCard.classList.add('animating', direction === 'forward' ? 'flip-forward' : 'flip-backward');
 
-    // Midway through: swap the underlying pages
     setTimeout(() => {
       this.magCurrentSpread = targetSpread;
       this._magRenderSpread(targetSpread);
       this._magUpdateInfo();
     }, ANIM_MS / 2);
 
-    // End of animation: hide flip card
     setTimeout(() => {
       flipCard.classList.remove('animating', 'flip-forward', 'flip-backward');
       this._magFlipping = false;
     }, ANIM_MS);
   },
 
-  /**
-   * Get the [leftPage, rightPage] pair for a given spread index.
-   * Returns null for blank pages.
-   *
-   * Spread 0 (cover): left = null (back cover blank), right = page[0]
-   * Spread k (k ≥ 1): left = page[2k-1], right = page[2k]
-   */
   _magGetSpreadPages(spreadIdx) {
-    const pages = this._magPages;
-    if (spreadIdx === 0) {
-      return [null, pages[0] || null];
-    }
-    const leftIdx  = 1 + (spreadIdx - 1) * 2;
-    const rightIdx = leftIdx + 1;
-    return [
-      leftIdx  < pages.length ? pages[leftIdx]  : null,
-      rightIdx < pages.length ? pages[rightIdx] : null,
-    ];
+    if (!this._magSpreads || !this._magSpreads[spreadIdx]) return [null, null];
+    return [this._magSpreads[spreadIdx].left, this._magSpreads[spreadIdx].right];
   },
 
-  /** Get 1-based page numbers for display */
   _magGetSpreadNumbers(spreadIdx) {
-    const [l, r] = this._magGetSpreadPages(spreadIdx);
-    const pages  = this._magPages;
-    const numOf  = p => p ? pages.indexOf(p) + 1 : null;
-    return [numOf(l), numOf(r)];
+    if (!this._magSpreads || !this._magSpreads[spreadIdx]) return [null, null];
+    return [this._magSpreads[spreadIdx].leftNum, this._magSpreads[spreadIdx].rightNum];
   },
 
   /**
    * Render both page canvases for the current spread.
-   * Updates page number badges.
    */
   _magRenderSpread(spreadIdx) {
     const [leftPage, rightPage] = this._magGetSpreadPages(spreadIdx);
@@ -1693,7 +1968,6 @@ const App = {
 
   /**
    * Draw a page object (or blank) onto a canvas element.
-   * The canvas must already be sized (width/height set).
    */
   _magDrawPageOnCanvas(canvas, pageObj) {
     if (!canvas) return;
@@ -1702,14 +1976,12 @@ const App = {
     ctx.clearRect(0, 0, W, H);
 
     if (!pageObj || !pageObj.canvas) {
-      // Blank page — warm paper colour
       const grad = ctx.createLinearGradient(0, 0, W, H);
       grad.addColorStop(0,   '#f5f2ed');
       grad.addColorStop(1,   '#e8e5e0');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle lines (ruled paper feel)
       ctx.strokeStyle = 'rgba(0,0,0,0.04)';
       ctx.lineWidth = 1;
       const lineSpacing = Math.round(H / 30);
@@ -1722,7 +1994,6 @@ const App = {
       return;
     }
 
-    // Draw the page content scaled to fill the canvas
     ctx.save();
     ctx.drawImage(pageObj.canvas, 0, 0, W, H);
     ctx.restore();
@@ -1730,24 +2001,14 @@ const App = {
 
   /** Update the page label and nav button states */
   _magUpdateInfo() {
-    const s   = this.magCurrentSpread;
+    const s = this.magCurrentSpread;
     const tot = this._magTotalSpreads;
-    const n   = this._magPages.length;
+    const spread = this._magSpreads ? this._magSpreads[s] : null;
 
-    // Page label
-    const [ln, rn] = this._magGetSpreadNumbers(s);
-    let label;
-    if (s === 0) {
-      label = `Cover  (Page 1 of ${n})`;
-    } else if (ln !== null && rn !== null) {
-      label = `Pages ${ln}–${rn}  of ${n}`;
-    } else if (ln !== null) {
-      label = `Page ${ln}  of ${n}`;
-    } else {
-      label = `Spread ${s + 1} of ${tot}`;
-    }
     const labelEl = document.getElementById('mag-page-label');
-    if (labelEl) labelEl.textContent = label;
+    if (labelEl && spread) {
+      labelEl.textContent = `Spread ${s + 1} of ${tot} — ${spread.label}`;
+    }
 
     // Nav buttons
     document.getElementById('mag-prev').disabled = (s === 0);
@@ -1757,40 +2018,32 @@ const App = {
   /** Build the filmstrip thumbnail strip */
   _magBuildFilmstrip() {
     const strip = document.getElementById('mag-filmstrip');
-    if (!strip) return;
+    if (!strip || !this._magSpreads) return;
     strip.innerHTML = '';
 
     const THUMB_H = 56; // px
-    
-    let sumAspect = 0;
-    let count = 0;
-    for (const p of this._magPages) {
-      if (p && p.canvas) {
-        sumAspect += p.canvas.height / p.canvas.width;
-        count++;
-      }
-    }
-    const pageAspect = count > 0 ? (sumAspect / count) : (this.settings.pageH / this.settings.pageW);
-    
+    let magPageW = this.settings.pageW || 4;
+    let magPageH = this.settings.pageH || 6;
+    const pageAspect = magPageH / magPageW;
     const thumbPageW = Math.round(THUMB_H / pageAspect);
     const thumbPageH = THUMB_H;
 
     for (let i = 0; i < this._magTotalSpreads; i++) {
-      const [leftPage, rightPage] = this._magGetSpreadPages(i);
-      const [lNum, rNum]          = this._magGetSpreadNumbers(i);
+      const spread = this._magSpreads[i];
+      const [leftPage, rightPage] = [spread.left, spread.right];
 
       const wrap = document.createElement('div');
       wrap.className = 'mag-thumb-spread';
       wrap.dataset.spread = i;
-      wrap.title = i === 0 ? 'Cover' : (rNum ? `Pages ${lNum ?? '—'}–${rNum}` : `Page ${lNum}`);
+      wrap.title = spread.label;
       wrap.addEventListener('click', () => this.magGoToSpread(i));
 
       // Left thumb canvas
       const cL = document.createElement('canvas');
       cL.className   = 'mag-thumb-canvas';
-      cL.width        = thumbPageW * 2;
-      cL.height       = thumbPageH * 2;
-      cL.style.width  = thumbPageW + 'px';
+      cL.width       = thumbPageW * 2;
+      cL.height      = thumbPageH * 2;
+      cL.style.width = thumbPageW + 'px';
       cL.style.height = thumbPageH + 'px';
       this._magDrawPageOnCanvas(cL, leftPage);
       wrap.appendChild(cL);
@@ -1798,17 +2051,19 @@ const App = {
       // Right thumb canvas
       const cR = document.createElement('canvas');
       cR.className   = 'mag-thumb-canvas';
-      cR.width        = thumbPageW * 2;
-      cR.height       = thumbPageH * 2;
-      cR.style.width  = thumbPageW + 'px';
+      cR.width       = thumbPageW * 2;
+      cR.height      = thumbPageH * 2;
+      cR.style.width = thumbPageW + 'px';
       cR.style.height = thumbPageH + 'px';
       this._magDrawPageOnCanvas(cR, rightPage);
       wrap.appendChild(cR);
 
       // Label
       const lbl = document.createElement('div');
-      lbl.className   = 'mag-thumb-label';
-      lbl.textContent = i === 0 ? 'Cover' : (rNum ? `${lNum || ''}–${rNum}` : `${lNum || ''}`);
+      lbl.className = 'mag-thumb-label';
+      if (i === 0) lbl.textContent = 'Front Cover';
+      else if (i === this._magTotalSpreads - 1) lbl.textContent = 'Back Cover';
+      else lbl.textContent = `Spread ${i + 1}`;
       wrap.appendChild(lbl);
 
       strip.appendChild(wrap);

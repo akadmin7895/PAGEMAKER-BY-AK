@@ -1,0 +1,86 @@
+/* Pipeline Builder */
+.pb-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pb-step-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  position: relative;
+  transition: border-color 0.2s ease;
+}
+
+.pb-step-card.running {
+  border-color: var(--orange);
+  box-shadow: 0 0 16px rgba(232, 112, 64, 0.2);
+}
+
+.pb-step-card.done {
+  border-color: var(--green);
+}
+
+.pb-step-card.error {
+  border-color: var(--red);
+}
+
+.pb-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.pb-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pb-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-family: var(--mono);
+}
+
+.pb-arrow {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 16px;
+  margin: -6px 0 6px;
+}
+
+.pb-status-pill {
+  font-size: 10px;
+  font-family: var(--mono);
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.pb-status-pill.done {
+  background: rgba(46, 203, 113, 0.15);
+  color: #6ee7a0;
+}
+
+.pb-status-pill.running {
+  background: rgba(232, 112, 64, 0.2);
+  color: #ffbe98;
+}
