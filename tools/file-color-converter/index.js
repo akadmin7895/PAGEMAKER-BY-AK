@@ -415,6 +415,10 @@
       async mount(container, incomingPayload) {
         container.innerHTML = TEMPLATE;
         bindEvents();
+
+        const params = new URLSearchParams(window.location.search);
+        const contextFmt = params.get('contextFormat');
+
         if (incomingPayload && incomingPayload.pdfBytes) {
           state.sourceType = 'pdf';
           state.pdfBytes = incomingPayload.pdfBytes;
@@ -428,6 +432,42 @@
           if (info && txt) {
             info.style.display = 'flex';
             txt.textContent = `${incomingPayload.filename} (${state.previewPages.length} pages)`;
+          }
+        } else if (contextFmt) {
+          state.format = contextFmt;
+          state.dpi = 300;
+          state.colorSpace = contextFmt === 'tiff-multi' ? 'cmyk' : 'rgb';
+          document.querySelectorAll('#fcc-format-grid .fcc-pill-btn').forEach(x => x.classList.toggle('active', x.getAttribute('data-fmt') === state.format));
+          document.querySelectorAll('#fcc-color-grid .fcc-pill-btn').forEach(x => x.classList.toggle('active', x.getAttribute('data-color') === state.colorSpace));
+
+          try {
+            window.StudioShell.showProgress(`Converting right-clicked PDF to ${state.format.toUpperCase()}…`, 25);
+            const resp = await fetch('/__context_pdf');
+            const rawName = decodeURIComponent(resp.headers.get('X-Context-Filename') || 'document.pdf');
+            state.sourceType = 'pdf';
+            state.pdfBytes = new Uint8Array(await resp.arrayBuffer());
+            state.baseName = rawName.replace(/\.[^/.]+$/, '');
+            state.previewPages = await window.StudioPdfUtils.rasterizePdf(state.pdfBytes, 150);
+            state.activeIdx = 0;
+            const info = document.getElementById('fcc-source-info');
+            const txt = document.getElementById('fcc-source-text');
+            if (info && txt) {
+              info.style.display = 'flex';
+              txt.textContent = `${rawName} (${state.previewPages.length} pages)`;
+            }
+            updateUI();
+
+            const payload = await executeConversion(null, { headless: false });
+            await fetch(`/__context_save?filename=${encodeURIComponent(payload.filename)}`, {
+              method: 'POST',
+              body: payload.blob
+            });
+            window.StudioShell.hideProgress();
+            window.StudioShell.showExportModal(payload, `Saved next to ${rawName}`);
+            return;
+          } catch (err) {
+            window.StudioShell.hideProgress();
+            alert('Context menu conversion failed: ' + err.message);
           }
         }
         updateUI();
