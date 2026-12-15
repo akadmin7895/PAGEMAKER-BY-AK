@@ -1,7 +1,10 @@
 /**
  * Quick File Converter
  * Standalone converter for PDF, JPEG, PNG, TIFF -> TIFF, PDF, PNG, JPEG
- * Includes a tick option to place/fit pages onto a white A4, A3, or Custom base sheet.
+ * Includes:
+ * - Tick option for White Base Sheet (A4, A3, 12x18, 13x19, Custom)
+ * - Tick option for Image Resize (px / cm / in) + Indian Govt Exam Presets (SSC, UPSC, RRB, DSSSB, UP Police)
+ * - Quality % slider & Target File Size (KB / MB) adjuster
  */
 (() => {
   'use strict';
@@ -14,6 +17,23 @@
     '12x18':{ name: '12 × 18"',     w: 12.0,  h: 18.0 },
     '13x19':{ name: '13 × 19"',     w: 13.0,  h: 19.0 },
     custom: { name: 'Custom',       w: 8.27,  h: 11.69 }
+  };
+
+  const EXAM_PRESETS = {
+    '':              { label: '— Custom Dimensions —' },
+    'ssc_photo':     { label: 'SSC Photo (3.5×4.5 cm, ~40 KB)',          w: 3.5, h: 4.5, unit: 'cm', fmt: 'jpeg', targetVal: 40,  targetUnit: 'KB', fit: 'cover' },
+    'ssc_sig':       { label: 'SSC Signature (4.0×2.0 cm, ~18 KB)',      w: 4.0, h: 2.0, unit: 'cm', fmt: 'jpeg', targetVal: 18,  targetUnit: 'KB', fit: 'contain' },
+    'upsc_photo':    { label: 'UPSC Photo (350×350 px, ~100 KB)',        w: 350, h: 350, unit: 'px', fmt: 'jpeg', targetVal: 100, targetUnit: 'KB', fit: 'cover' },
+    'upsc_sig':      { label: 'UPSC Signature (350×350 px, ~80 KB)',     w: 350, h: 350, unit: 'px', fmt: 'jpeg', targetVal: 80,  targetUnit: 'KB', fit: 'contain' },
+    'upsc_doc':      { label: 'UPSC Document PDF (A4, ~300 KB)',         w: 8.27,h: 11.69,unit:'in', fmt: 'pdf',  targetVal: 300, targetUnit: 'KB', fit: 'contain' },
+    'rrb_photo':     { label: 'RRB Photo (3.5×4.5 cm, ~50 KB)',          w: 3.5, h: 4.5, unit: 'cm', fmt: 'jpeg', targetVal: 50,  targetUnit: 'KB', fit: 'cover' },
+    'rrb_sig':       { label: 'RRB Signature (140×60 px, ~40 KB)',       w: 140, h: 60,  unit: 'px', fmt: 'jpeg', targetVal: 40,  targetUnit: 'KB', fit: 'contain' },
+    'dsssb_photo':   { label: 'DSSSB Postcard Photo (480×672 px, ~150 KB)', w: 480, h: 672, unit: 'px', fmt: 'jpeg', targetVal: 150, targetUnit: 'KB', fit: 'cover' },
+    'dsssb_sig':     { label: 'DSSSB Signature (140×110 px, ~30 KB)',    w: 140, h: 110, unit: 'px', fmt: 'jpeg', targetVal: 30,  targetUnit: 'KB', fit: 'contain' },
+    'dsssb_thumb':   { label: 'DSSSB Thumb Impr. (110×140 px, ~30 KB)',  w: 110, h: 140, unit: 'px', fmt: 'jpeg', targetVal: 30,  targetUnit: 'KB', fit: 'contain' },
+    'up_photo':      { label: 'UP Police / UPPSC Photo (3.5×4.5 cm, ~40 KB)', w: 3.5, h: 4.5, unit: 'cm', fmt: 'jpeg', targetVal: 40, targetUnit: 'KB', fit: 'cover' },
+    'up_sig':        { label: 'UP Police Signature (3.5×1.5 cm, ~15 KB)',w: 3.5, h: 1.5, unit: 'cm', fmt: 'jpeg', targetVal: 15,  targetUnit: 'KB', fit: 'contain' },
+    'govt_doc_200k': { label: 'Govt Exam Doc PDF (A4, ~200 KB)',         w: 8.27,h: 11.69,unit:'in', fmt: 'pdf',  targetVal: 200, targetUnit: 'KB', fit: 'contain' }
   };
 
   const TEMPLATE = `
@@ -40,7 +60,7 @@
         </div>
 
         <div class="card">
-          <div class="card-title">2. Convert To (Output Format)</div>
+          <div class="card-title">2. Convert To &amp; Size / Quality</div>
           <div class="form-group">
             <label class="form-label">Target Format</label>
             <select class="select" id="qc-output-format">
@@ -68,10 +88,89 @@
               </select>
             </div>
           </div>
+
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <div class="form-group">
+              <label class="form-label">Size / Quality Mode</label>
+              <select class="select" id="qc-size-mode">
+                <option value="quality">Quality % Slider</option>
+                <option value="target">Target File Size (KB / MB)</option>
+              </select>
+            </div>
+            <div id="qc-quality-wrap" style="margin-top:8px;">
+              <div class="adjust-control-header" style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Quality</span>
+                <span id="qc-quality-val" style="font-family:var(--mono); color:var(--text); font-weight:700;">90%</span>
+              </div>
+              <input type="range" class="adjust-slider" id="qc-quality-slider" min="10" max="100" step="1" value="90" style="width:100%;">
+            </div>
+            <div id="qc-target-wrap" style="display:none; margin-top:8px;">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Max Size</label>
+                  <input type="number" class="input" id="qc-target-val" value="50" min="1" max="5000" step="1">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Unit</label>
+                  <select class="select" id="qc-target-unit">
+                    <option value="KB" selected>KB</option>
+                    <option value="MB">MB</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-title">3. Base Sheet Requirement</div>
+          <div class="card-title">3. Resize &amp; Exam Presets</div>
+          <label class="qc-check-row">
+            <input type="checkbox" id="qc-use-resize">
+            <span>Resize Dimensions (px / cm / in)</span>
+          </label>
+          <div id="qc-resize-opts" class="qc-base-sheet-box" style="display:none;">
+            <div class="form-group">
+              <label class="form-label">Exam Preset (Optional)</label>
+              <select class="select" id="qc-exam-preset">
+                ${Object.entries(EXAM_PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Width</label>
+                <input type="number" class="input" id="qc-resize-w" value="413" min="1" max="20000" step="0.1">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Height</label>
+                <input type="number" class="input" id="qc-resize-h" value="531" min="1" max="20000" step="0.1">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Unit</label>
+                <select class="select" id="qc-resize-unit">
+                  <option value="px" selected>Pixels (px)</option>
+                  <option value="cm">Centimeters (cm)</option>
+                  <option value="in">Inches (in)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Fit Mode</label>
+                <select class="select" id="qc-resize-fit">
+                  <option value="contain" selected>Contain (White Pad)</option>
+                  <option value="cover">Cover (Center Crop)</option>
+                  <option value="stretch">Stretch Exact</option>
+                </select>
+              </div>
+            </div>
+            <div id="qc-resize-px-info" style="font-size:10.5px; font-family:var(--mono); color:var(--accent);">
+              Output: 413 × 531 px
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">4. Base Sheet Requirement</div>
           <label class="qc-check-row">
             <input type="checkbox" id="qc-use-sheet">
             <span>Place on White Base Sheet</span>
@@ -126,28 +225,37 @@
           <div id="qc-placeholder" class="preview-placeholder">
             <div class="placeholder-icon">&#128257;</div>
             <div class="placeholder-title">Quick File Converter</div>
-            <div class="placeholder-sub">Convert PDF, TIFF, PNG, or JPEG to any format, optionally centered on a white A4, A3, or Custom base sheet.</div>
+            <div class="placeholder-sub">Convert PDF, TIFF, PNG, or JPEG; resize in px/cm/in for Govt Exams (SSC, UPSC, RRB, DSSSB, UP Police); adjust Quality % or KB/MB size.</div>
           </div>
           <canvas id="qc-preview-canvas" style="display:none; max-width:95%; max-height:95%; box-shadow:0 12px 36px rgba(0,0,0,0.55); background:#fff;"></canvas>
         </div>
         <div class="stats-bar">
           <div class="stat"><div class="stat-label">Pages</div><div class="stat-value" id="qc-stat-pages">0</div></div>
           <div class="stat"><div class="stat-label">Output</div><div class="stat-value" id="qc-stat-fmt">TIFF</div></div>
-          <div class="stat"><div class="stat-label">Base Sheet</div><div class="stat-value" id="qc-stat-sheet">None</div></div>
-          <div class="stat" style="margin-left:auto;"><div class="stat-label">Preview Size</div><div class="stat-value" id="qc-stat-dim">—</div></div>
+          <div class="stat"><div class="stat-label">Dimensions</div><div class="stat-value" id="qc-stat-dim">—</div></div>
+          <div class="stat" style="margin-left:auto;"><div class="stat-label">Size Target</div><div class="stat-value" id="qc-stat-size">90% Quality</div></div>
         </div>
       </main>
     </div>
   `;
 
   const state = {
-    sourceFiles: [],   // [{ type: 'pdf'|'tiff'|'image', name, bytes?, img? }]
-    rawCanvases: [],   // preview canvases at ~150 DPI
+    sourceFiles: [],
+    rawCanvases: [],
     activeIdx: 0,
     baseName: 'converted',
     outputFormat: 'tiff-multi',
     dpi: 300,
     colorSpace: 'cmyk',
+    sizeMode: 'quality', // 'quality' | 'target'
+    qualityPct: 90,
+    targetVal: 50,
+    targetUnit: 'KB',
+    useResize: false,
+    resizeW: 413,
+    resizeH: 531,
+    resizeUnit: 'px',
+    resizeFit: 'contain',
     useBaseSheet: false,
     sheetKey: 'a4_p',
     customW: 8.27,
@@ -155,9 +263,6 @@
     sheetMargin: 0.25
   };
 
-  /**
-   * Minimal Baseline TIFF Decoder (supports Uncompressed & PackBits, RGB / Grayscale / CMYK, multi-page)
-   */
   function decodeTiffToCanvases(uint8) {
     const dv = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
     const le = dv.getUint16(0, false) === 0x4949;
@@ -239,7 +344,7 @@
         for (const c of chunks) { merged.set(c, o); o += c.length; }
         pixels = unpackBits(merged, rawLen);
       } else {
-        throw new Error(`Unsupported TIFF compression (${compression}). Use Uncompressed or PackBits TIFF.`);
+        throw new Error(`Unsupported TIFF compression (${compression}).`);
       }
 
       const canvas = document.createElement('canvas');
@@ -276,10 +381,47 @@
     return canvases;
   }
 
-  function getSheetDimsIn() {
-    if (state.sheetKey === 'custom') {
-      return { w: state.customW, h: state.customH };
+  function getResizeTargetPx(dpi = state.dpi) {
+    let w = state.resizeW;
+    let h = state.resizeH;
+    if (state.resizeUnit === 'in') {
+      w = w * dpi;
+      h = h * dpi;
+    } else if (state.resizeUnit === 'cm') {
+      w = (w / 2.54) * dpi;
+      h = (h / 2.54) * dpi;
     }
+    return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
+  }
+
+  function applyResizeCanvas(srcCanvas, dpi) {
+    if (!state.useResize) return srcCanvas;
+    const { w, h } = getResizeTargetPx(dpi);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    if (state.resizeFit === 'stretch') {
+      ctx.drawImage(srcCanvas, 0, 0, w, h);
+    } else if (state.resizeFit === 'cover') {
+      const sc = Math.max(w / srcCanvas.width, h / srcCanvas.height);
+      const dw = srcCanvas.width * sc;
+      const dh = srcCanvas.height * sc;
+      ctx.drawImage(srcCanvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    } else {
+      const sc = Math.min(w / srcCanvas.width, h / srcCanvas.height);
+      const dw = srcCanvas.width * sc;
+      const dh = srcCanvas.height * sc;
+      ctx.drawImage(srcCanvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    }
+    return out;
+  }
+
+  function getSheetDimsIn() {
+    if (state.sheetKey === 'custom') return { w: state.customW, h: state.customH };
     const p = BASE_SHEETS[state.sheetKey] || BASE_SHEETS.a4_p;
     return { w: p.w, h: p.h };
   }
@@ -307,21 +449,86 @@
     return out;
   }
 
+  function composeCanvas(srcCanvas, dpi) {
+    return placeOnWhiteSheet(applyResizeCanvas(srcCanvas, dpi), dpi);
+  }
+
+  /**
+   * Encode canvas to JPEG/PNG Blob respecting Quality % or Target KB/MB.
+   */
+  async function encodeCanvasWithBudget(canvas, mime, targetBytes = null) {
+    const toBlob = (c, m, q) => new Promise(res => c.toBlob(res, m, q));
+
+    if (!targetBytes) {
+      return toBlob(canvas, mime, state.qualityPct / 100);
+    }
+
+    if (mime === 'image/jpeg') {
+      // Binary search quality 0.05..0.98
+      let lo = 0.05, hi = 0.98, best = null;
+      for (let i = 0; i < 8; i++) {
+        const mid = (lo + hi) / 2;
+        const b = await toBlob(canvas, mime, mid);
+        if (b.size <= targetBytes) {
+          best = b;
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      if (best) return best;
+
+      // If still too large even at 0.05, scale down progressively
+      let cur = canvas;
+      for (let step = 0; step < 5; step++) {
+        const scaled = document.createElement('canvas');
+        scaled.width = Math.max(32, Math.round(cur.width * 0.78));
+        scaled.height = Math.max(32, Math.round(cur.height * 0.78));
+        scaled.getContext('2d').drawImage(cur, 0, 0, scaled.width, scaled.height);
+        const b = await toBlob(scaled, mime, 0.55);
+        if (b.size <= targetBytes) return b;
+        cur = scaled;
+      }
+      return toBlob(cur, mime, 0.05);
+    }
+
+    // PNG: scale down if exceeds targetBytes
+    let cur = canvas;
+    let b = await toBlob(cur, mime);
+    for (let step = 0; step < 6 && b.size > targetBytes; step++) {
+      const scaled = document.createElement('canvas');
+      scaled.width = Math.max(32, Math.round(cur.width * 0.75));
+      scaled.height = Math.max(32, Math.round(cur.height * 0.75));
+      scaled.getContext('2d').drawImage(cur, 0, 0, scaled.width, scaled.height);
+      b = await toBlob(scaled, mime);
+      cur = scaled;
+    }
+    return b;
+  }
+
   function renderPreview() {
     const canvas = document.getElementById('qc-preview-canvas');
     const ph = document.getElementById('qc-placeholder');
     const lbl = document.getElementById('qc-page-label');
     const sPages = document.getElementById('qc-stat-pages');
     const sFmt = document.getElementById('qc-stat-fmt');
-    const sSheet = document.getElementById('qc-stat-sheet');
     const sDim = document.getElementById('qc-stat-dim');
+    const sSize = document.getElementById('qc-stat-size');
     const badge = document.getElementById('qc-summary-badge');
+    const pxInfo = document.getElementById('qc-resize-px-info');
 
+    const targetPx = getResizeTargetPx(state.dpi);
+    if (pxInfo) pxInfo.textContent = `Output: ${targetPx.w} × ${targetPx.h} px (@ ${state.dpi} DPI)`;
     if (sPages) sPages.textContent = state.rawCanvases.length;
     if (sFmt) sFmt.textContent = state.outputFormat.toUpperCase();
-    const dims = getSheetDimsIn();
-    if (sSheet) sSheet.textContent = state.useBaseSheet ? `${dims.w}" × ${dims.h}" White` : 'None';
-    if (badge) badge.textContent = `${state.outputFormat.toUpperCase()} • ${state.dpi} DPI${state.useBaseSheet ? ` • White ${dims.w}×${dims.h}"` : ''}`;
+    if (sSize) {
+      sSize.textContent = state.sizeMode === 'target'
+        ? `<= ${state.targetVal} ${state.targetUnit}`
+        : `${state.qualityPct}% Quality`;
+    }
+    if (badge) {
+      badge.textContent = `${state.outputFormat.toUpperCase()} • ${state.dpi} DPI${state.useResize ? ` • ${targetPx.w}×${targetPx.h}px` : ''}`;
+    }
 
     if (!canvas || !ph || !state.rawCanvases.length) {
       if (canvas) canvas.style.display = 'none';
@@ -333,7 +540,7 @@
 
     if (state.activeIdx >= state.rawCanvases.length) state.activeIdx = 0;
     const src = state.rawCanvases[state.activeIdx];
-    const composed = placeOnWhiteSheet(src, 110);
+    const composed = composeCanvas(src, state.useResize ? state.dpi : 110);
 
     canvas.width = composed.width;
     canvas.height = composed.height;
@@ -342,7 +549,10 @@
     ph.style.display = 'none';
 
     if (lbl) lbl.textContent = `Page ${state.activeIdx + 1} of ${state.rawCanvases.length}`;
-    if (sDim) sDim.textContent = `${composed.width} × ${composed.height} px`;
+    if (sDim) {
+      const outDims = state.useResize ? targetPx : { w: composed.width, h: composed.height };
+      sDim.textContent = `${outDims.w} × ${outDims.h} px`;
+    }
   }
 
   async function loadFiles(files) {
@@ -409,9 +619,9 @@
     for (const src of state.sourceFiles) {
       if (src.type === 'pdf') {
         const pages = await window.StudioPdfUtils.rasterizePdf(src.bytes, dpi);
-        pages.forEach(p => out.push(placeOnWhiteSheet(p.canvas, dpi)));
+        pages.forEach(p => out.push(composeCanvas(p.canvas, dpi)));
       } else if (src.type === 'tiff') {
-        src.canvases.forEach(c => out.push(placeOnWhiteSheet(c, dpi)));
+        src.canvases.forEach(c => out.push(composeCanvas(c, dpi)));
       } else if (src.type === 'image') {
         const scale = dpi / 96;
         const c = window.StudioColorUtils.toWhiteBackedCanvas(
@@ -419,7 +629,7 @@
           Math.round(src.img.width * scale),
           Math.round(src.img.height * scale)
         );
-        out.push(placeOnWhiteSheet(c, dpi));
+        out.push(composeCanvas(c, dpi));
       }
     }
     return out;
@@ -431,16 +641,23 @@
     const color = state.colorSpace;
     const baseName = state.baseName;
 
+    const targetBytes = state.sizeMode === 'target'
+      ? Math.max(1024, Math.round(state.targetVal * (state.targetUnit === 'MB' ? 1024 * 1024 : 1024)))
+      : null;
+
     window.StudioShell.showProgress(`Converting ${state.rawCanvases.length} page(s) to ${fmt.toUpperCase()}…`, 25);
     const pages = await buildHighResPages();
 
     if (fmt === 'pdf') {
       const { PDFDocument } = PDFLib;
       const pdfDoc = await PDFDocument.create();
+      const perPageBudget = targetBytes ? Math.max(2048, Math.floor((targetBytes * 0.92) / pages.length)) : null;
+
       for (let i = 0; i < pages.length; i++) {
         window.StudioShell.updateProgress(35 + Math.round((i / pages.length) * 55));
         const c = pages[i];
-        const jpgBytes = await window.StudioPdfUtils.canvasToJpegBytes(c, 0.94);
+        const jpgBlob = await encodeCanvasWithBudget(c, 'image/jpeg', perPageBudget);
+        const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
         const img = await pdfDoc.embedJpg(jpgBytes);
         const wPt = (c.width / dpi) * 72;
         const hPt = (c.height / dpi) * 72;
@@ -494,7 +711,7 @@
     const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
     const ext = fmt === 'png' ? 'png' : 'jpg';
     if (pages.length === 1) {
-      const blob = await new Promise(res => pages[0].toBlob(res, mime, 0.94));
+      const blob = await encodeCanvasWithBudget(pages[0], mime, targetBytes);
       return window.StudioContracts.createPayload({
         kind: 'blob',
         filename: `${baseName}_${dpi}dpi.${ext}`,
@@ -504,7 +721,7 @@
     }
     const entries = [];
     for (let i = 0; i < pages.length; i++) {
-      const b = await new Promise(res => pages[i].toBlob(res, mime, 0.94));
+      const b = await encodeCanvasWithBudget(pages[i], mime, targetBytes);
       entries.push({ name: `${baseName}/${i + 1}.${ext}`, data: b });
     }
     const zipBlob = await window.StudioZipEncoder.createZipBlob(entries);
@@ -544,6 +761,86 @@
     if (dpiEl) dpiEl.onchange = () => { state.dpi = parseInt(dpiEl.value, 10) || 300; renderPreview(); };
     if (colEl) colEl.onchange = () => { state.colorSpace = colEl.value; renderPreview(); };
 
+    // Quality % & Target KB/MB
+    const sizeModeEl = document.getElementById('qc-size-mode');
+    const qualWrap = document.getElementById('qc-quality-wrap');
+    const targWrap = document.getElementById('qc-target-wrap');
+    const qualSlider = document.getElementById('qc-quality-slider');
+    const qualVal = document.getElementById('qc-quality-val');
+    const targValEl = document.getElementById('qc-target-val');
+    const targUnitEl = document.getElementById('qc-target-unit');
+
+    if (sizeModeEl) {
+      sizeModeEl.onchange = () => {
+        state.sizeMode = sizeModeEl.value;
+        if (qualWrap) qualWrap.style.display = state.sizeMode === 'quality' ? 'block' : 'none';
+        if (targWrap) targWrap.style.display = state.sizeMode === 'target' ? 'block' : 'none';
+        renderPreview();
+      };
+    }
+    if (qualSlider) {
+      qualSlider.oninput = () => {
+        state.qualityPct = parseInt(qualSlider.value, 10) || 90;
+        if (qualVal) qualVal.textContent = `${state.qualityPct}%`;
+        renderPreview();
+      };
+    }
+    if (targValEl) targValEl.onchange = () => { state.targetVal = Math.max(1, parseFloat(targValEl.value) || 50); renderPreview(); };
+    if (targUnitEl) targUnitEl.onchange = () => { state.targetUnit = targUnitEl.value; renderPreview(); };
+
+    // Resize & Exam Presets
+    const useResizeEl = document.getElementById('qc-use-resize');
+    const resizeOpts = document.getElementById('qc-resize-opts');
+    const examEl = document.getElementById('qc-exam-preset');
+    const rwEl = document.getElementById('qc-resize-w');
+    const rhEl = document.getElementById('qc-resize-h');
+    const runitEl = document.getElementById('qc-resize-unit');
+    const rfitEl = document.getElementById('qc-resize-fit');
+
+    if (useResizeEl) {
+      useResizeEl.onchange = () => {
+        state.useResize = useResizeEl.checked;
+        if (resizeOpts) resizeOpts.style.display = state.useResize ? 'flex' : 'none';
+        renderPreview();
+      };
+    }
+    if (examEl) {
+      examEl.onchange = () => {
+        const p = EXAM_PRESETS[examEl.value];
+        if (!p || !p.w) return;
+        state.resizeW = p.w;
+        state.resizeH = p.h;
+        state.resizeUnit = p.unit;
+        state.resizeFit = p.fit || 'contain';
+        if (rwEl) rwEl.value = p.w;
+        if (rhEl) rhEl.value = p.h;
+        if (runitEl) runitEl.value = p.unit;
+        if (rfitEl) rfitEl.value = state.resizeFit;
+
+        if (p.fmt && fmtEl) {
+          state.outputFormat = p.fmt;
+          fmtEl.value = p.fmt;
+          if (colWrap) colWrap.style.display = p.fmt.startsWith('tiff') ? 'block' : 'none';
+        }
+        if (p.targetVal) {
+          state.sizeMode = 'target';
+          state.targetVal = p.targetVal;
+          state.targetUnit = p.targetUnit || 'KB';
+          if (sizeModeEl) sizeModeEl.value = 'target';
+          if (qualWrap) qualWrap.style.display = 'none';
+          if (targWrap) targWrap.style.display = 'block';
+          if (targValEl) targValEl.value = p.targetVal;
+          if (targUnitEl) targUnitEl.value = state.targetUnit;
+        }
+        renderPreview();
+      };
+    }
+    if (rwEl) rwEl.onchange = () => { state.resizeW = Math.max(0.1, parseFloat(rwEl.value) || 100); renderPreview(); };
+    if (rhEl) rhEl.onchange = () => { state.resizeH = Math.max(0.1, parseFloat(rhEl.value) || 100); renderPreview(); };
+    if (runitEl) runitEl.onchange = () => { state.resizeUnit = runitEl.value; renderPreview(); };
+    if (rfitEl) rfitEl.onchange = () => { state.resizeFit = rfitEl.value; renderPreview(); };
+
+    // Base Sheet
     const useSheetEl = document.getElementById('qc-use-sheet');
     const sheetOpts = document.getElementById('qc-sheet-opts');
     const sheetSizeEl = document.getElementById('qc-sheet-size');
@@ -581,7 +878,7 @@
         try {
           const payload = await executeConvert();
           window.StudioShell.hideProgress();
-          window.StudioShell.showExportModal(payload, `${state.dpi} DPI${state.useBaseSheet ? ' • White Base Sheet' : ''}`);
+          window.StudioShell.showExportModal(payload, `${state.dpi} DPI${state.useResize ? ' • Resized' : ''}${state.useBaseSheet ? ' • White Base Sheet' : ''}`);
         } catch (err) {
           window.StudioShell.hideProgress();
           alert('Conversion failed: ' + err.message);
@@ -595,8 +892,8 @@
       id: 'quick-converter',
       name: 'Quick File Converter',
       icon: '🔁',
-      shortDesc: 'PDF/TIFF/PNG/JPEG',
-      description: 'Convert PDF, TIFF, PNG, or JPEG to TIFF, PDF, PNG, or JPEG with optional white A4/A3/Custom base sheet.',
+      shortDesc: 'Convert & Exam Resize',
+      description: 'Convert PDF/TIFF/PNG/JPEG, resize in px/cm/in for Govt Exams (SSC, UPSC, RRB, DSSSB, UP Police), adjust Quality % or KB/MB, and place on white A4/A3/Custom sheet.',
       order: 3.5,
       accepts: ['pdf', 'images'],
       produces: ['pdf', 'blob'],
