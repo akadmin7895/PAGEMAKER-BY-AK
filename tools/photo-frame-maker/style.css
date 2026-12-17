@@ -1,0 +1,72 @@
+/* Photo Frame Sheet Maker */
+.pfm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.pfm-tab {
+  padding: 7px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+}
+
+.pfm-tab.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--text);
+}
+
+.pfm-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pfm-pill {
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pfm-pill.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.pfm-preflight-item {
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  font-size: 11.5px;
+  margin-bottom: 6px;
+  border-left: 3px solid transparent;
+  background: var(--surface-3);
+}
+.pfm-preflight-item.good { border-left-color: var(--green); }
+.pfm-preflight-item.notice { border-left-color: var(--accent); }
+.pfm-preflight-item.warning { border-left-color: #f59e0b; color: #fde68a; }
+.pfm-preflight-item.error { border-left-color: var(--red); color: #fecaca; }
+
+.pfm-ref-stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #090d16;
+}
