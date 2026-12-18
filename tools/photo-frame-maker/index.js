@@ -226,6 +226,33 @@
                 <button class="btn btn-ghost btn-sm" id="pfm-pclear" style="color:var(--red);">Clear</button>
                 <input type="file" id="pfm-replace-input" accept="image/*" style="display:none">
               </div>
+              <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+                <div class="form-label" style="margin-bottom:6px;">Background Removal &amp; BG Color</div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label">BG Fill</label>
+                    <select class="select" id="pfm-bg-mode">
+                      <option value="transparent">Transparent (Cutout)</option>
+                      <option value="#ffffff">White (#ffffff)</option>
+                      <option value="#dbeafe">Passport Blue</option>
+                      <option value="#0f172a">Dark Slate</option>
+                      <option value="custom">Custom Color…</option>
+                    </select>
+                  </div>
+                  <div class="form-group" id="pfm-bg-color-wrap" style="display:none;">
+                    <label class="form-label">Color</label>
+                    <input type="color" class="input" id="pfm-bg-color" value="#ffffff" style="height:34px; padding:2px;">
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top:6px;">
+                  <label class="form-label">Tolerance (<span id="pfm-bg-tol-lbl">34</span>)</label>
+                  <input type="range" class="adjust-slider" id="pfm-bg-tol" min="10" max="80" step="2" value="34" style="width:100%;">
+                </div>
+                <div style="display:flex; gap:6px; margin-top:6px;">
+                  <button class="btn btn-primary btn-sm" id="pfm-remove-bg" style="flex:1;">&#9986; Remove BG</button>
+                  <button class="btn btn-ghost btn-sm" id="pfm-restore-bg">Restore</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1041,6 +1068,55 @@
     document.getElementById('pfm-pclear').onclick = () => updateSelSlot(s => { s.photo = null; });
     document.getElementById('pfm-preplace').onclick = () => document.getElementById('pfm-replace-input').click();
     document.getElementById('pfm-replace-input').onchange = e => ingestPhotoFiles(Array.from(e.target.files || []), selectedSlotId);
+
+    // Remove Background & BG Color
+    const bgModeEl = document.getElementById('pfm-bg-mode');
+    const bgColorWrap = document.getElementById('pfm-bg-color-wrap');
+    const bgColorEl = document.getElementById('pfm-bg-color');
+    const bgTolEl = document.getElementById('pfm-bg-tol');
+    const bgTolLbl = document.getElementById('pfm-bg-tol-lbl');
+    if (bgModeEl) bgModeEl.onchange = () => {
+      if (bgColorWrap) bgColorWrap.style.display = bgModeEl.value === 'custom' ? 'block' : 'none';
+    };
+    if (bgTolEl) bgTolEl.oninput = () => { if (bgTolLbl) bgTolLbl.textContent = bgTolEl.value; };
+
+    document.getElementById('pfm-remove-bg').onclick = async () => {
+      const s = doc.slots.find(x => x.id === selectedSlotId);
+      if (!s || !s.photo) return;
+      const asset = assetMap.get(s.photo.assetId);
+      if (!asset) return;
+      if (!asset.originalBlob) asset.originalBlob = asset.blob;
+
+      const mode = bgModeEl?.value || 'transparent';
+      const bgColor = mode === 'transparent' ? null : (mode === 'custom' ? (bgColorEl?.value || '#ffffff') : mode);
+      const tolerance = parseInt(bgTolEl?.value, 10) || 34;
+
+      window.StudioShell.showProgress('Removing background…', 40);
+      try {
+        const res = await window.StudioBgRemover.removeBackground(asset.originalBlob, { tolerance, feather: 2, bgColor });
+        const prev = await window.PhotoFrameEditor.createDownscaledPreview(res.blob, 900);
+        asset.blob = res.blob;
+        asset.previewImg = prev.img;
+        asset.url = prev.url;
+        window.StudioShell.hideProgress();
+        refreshCanvas();
+      } catch (err) {
+        window.StudioShell.hideProgress();
+        alert('Background removal failed: ' + err.message);
+      }
+    };
+
+    document.getElementById('pfm-restore-bg').onclick = async () => {
+      const s = doc.slots.find(x => x.id === selectedSlotId);
+      if (!s || !s.photo) return;
+      const asset = assetMap.get(s.photo.assetId);
+      if (!asset || !asset.originalBlob) return;
+      const prev = await window.PhotoFrameEditor.createDownscaledPreview(asset.originalBlob, 900);
+      asset.blob = asset.originalBlob;
+      asset.previewImg = prev.img;
+      asset.url = prev.url;
+      refreshCanvas();
+    };
 
     // Guides, Undo/Redo, Clean Preview
     document.getElementById('pfm-undo').onclick = undo;

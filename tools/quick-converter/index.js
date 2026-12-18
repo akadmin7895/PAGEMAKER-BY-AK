@@ -173,6 +173,34 @@
               Output: 413 × 531 px
             </div>
           </div>
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <label class="qc-check-row">
+              <input type="checkbox" id="qc-use-bg-remove">
+              <span>Remove Background &amp; Add BG Color</span>
+            </label>
+            <div id="qc-bg-opts" class="qc-base-sheet-box" style="display:none; border-top:none; padding-top:4px;">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">BG Color</label>
+                  <select class="select" id="qc-bg-mode">
+                    <option value="#ffffff">White (#ffffff)</option>
+                    <option value="#dbeafe">Passport Blue</option>
+                    <option value="#1d4ed8">Royal Blue</option>
+                    <option value="transparent">Transparent (PNG)</option>
+                    <option value="custom">Custom Color…</option>
+                  </select>
+                </div>
+                <div class="form-group" id="qc-bg-color-wrap" style="display:none;">
+                  <label class="form-label">Custom</label>
+                  <input type="color" class="input" id="qc-bg-color" value="#ffffff" style="height:34px; padding:2px;">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tolerance (<span id="qc-bg-tol-lbl">34</span>)</label>
+                <input type="range" class="adjust-slider" id="qc-bg-tol" min="10" max="80" step="2" value="34" style="width:100%;">
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -263,6 +291,10 @@
     resizeH: 531,
     resizeUnit: 'px',
     resizeFit: 'contain',
+    useBgRemove: false,
+    bgMode: '#ffffff',
+    bgCustomColor: '#ffffff',
+    bgTolerance: 34,
     useBaseSheet: false,
     sheetKey: 'a4_p',
     customW: 8.27,
@@ -456,8 +488,14 @@
     return out;
   }
 
-  function composeCanvas(srcCanvas, dpi) {
-    return placeOnWhiteSheet(applyResizeCanvas(srcCanvas, dpi), dpi);
+  async function composeCanvas(srcCanvas, dpi) {
+    let cur = srcCanvas;
+    if (state.useBgRemove && window.StudioBgRemover) {
+      const bgColor = state.bgMode === 'transparent' ? null : (state.bgMode === 'custom' ? state.bgCustomColor : state.bgMode);
+      const res = await window.StudioBgRemover.removeBackground(cur, { tolerance: state.bgTolerance, feather: 2, bgColor });
+      cur = res.canvas;
+    }
+    return placeOnWhiteSheet(applyResizeCanvas(cur, dpi), dpi);
   }
 
   /**
@@ -548,19 +586,19 @@
 
     if (state.activeIdx >= state.rawCanvases.length) state.activeIdx = 0;
     const src = state.rawCanvases[state.activeIdx];
-    const composed = composeCanvas(src, state.useResize ? state.dpi : 110);
+    composeCanvas(src, state.useResize ? state.dpi : 110).then(composed => {
+      canvas.width = composed.width;
+      canvas.height = composed.height;
+      canvas.getContext('2d').drawImage(composed, 0, 0);
+      canvas.style.display = 'block';
+      ph.style.display = 'none';
 
-    canvas.width = composed.width;
-    canvas.height = composed.height;
-    canvas.getContext('2d').drawImage(composed, 0, 0);
-    canvas.style.display = 'block';
-    ph.style.display = 'none';
-
-    if (lbl) lbl.textContent = `Page ${state.activeIdx + 1} of ${state.rawCanvases.length}`;
-    if (sDim) {
-      const outDims = state.useResize ? targetPx : { w: composed.width, h: composed.height };
-      sDim.textContent = `${outDims.w} × ${outDims.h} px`;
-    }
+      if (lbl) lbl.textContent = `Page ${state.activeIdx + 1} of ${state.rawCanvases.length}`;
+      if (sDim) {
+        const outDims = state.useResize ? targetPx : { w: composed.width, h: composed.height };
+        sDim.textContent = `${outDims.w} × ${outDims.h} px`;
+      }
+    });
   }
 
   async function loadFiles(files) {
@@ -627,9 +665,9 @@
     for (const src of state.sourceFiles) {
       if (src.type === 'pdf') {
         const pages = await window.StudioPdfUtils.rasterizePdf(src.bytes, dpi);
-        pages.forEach(p => out.push(composeCanvas(p.canvas, dpi)));
+        for (const p of pages) out.push(await composeCanvas(p.canvas, dpi));
       } else if (src.type === 'tiff') {
-        src.canvases.forEach(c => out.push(composeCanvas(c, dpi)));
+        for (const c of src.canvases) out.push(await composeCanvas(c, dpi));
       } else if (src.type === 'image') {
         const scale = dpi / 96;
         const c = window.StudioColorUtils.toWhiteBackedCanvas(
@@ -637,7 +675,7 @@
           Math.round(src.img.width * scale),
           Math.round(src.img.height * scale)
         );
-        out.push(composeCanvas(c, dpi));
+        out.push(await composeCanvas(c, dpi));
       }
     }
     return out;
@@ -859,6 +897,20 @@
     if (rhEl) rhEl.onchange = () => { state.resizeH = Math.max(0.1, parseFloat(rhEl.value) || 100); renderPreview(); };
     if (runitEl) runitEl.onchange = () => { state.resizeUnit = runitEl.value; renderPreview(); };
     if (rfitEl) rfitEl.onchange = () => { state.resizeFit = rfitEl.value; renderPreview(); };
+
+    // Remove Background & BG Color
+    const useBgEl = document.getElementById('qc-use-bg-remove');
+    const bgOpts = document.getElementById('qc-bg-opts');
+    const bgModeEl = document.getElementById('qc-bg-mode');
+    const bgColorWrap = document.getElementById('qc-bg-color-wrap');
+    const bgColorEl = document.getElementById('qc-bg-color');
+    const bgTolEl = document.getElementById('qc-bg-tol');
+    const bgTolLbl = document.getElementById('qc-bg-tol-lbl');
+
+    if (useBgEl) useBgEl.onchange = () => { state.useBgRemove = useBgEl.checked; if (bgOpts) bgOpts.style.display = state.useBgRemove ? 'flex' : 'none'; renderPreview(); };
+    if (bgModeEl) bgModeEl.onchange = () => { state.bgMode = bgModeEl.value; if (bgColorWrap) bgColorWrap.style.display = state.bgMode === 'custom' ? 'block' : 'none'; renderPreview(); };
+    if (bgColorEl) bgColorEl.onchange = () => { state.bgCustomColor = bgColorEl.value; renderPreview(); };
+    if (bgTolEl) bgTolEl.oninput = () => { state.bgTolerance = parseInt(bgTolEl.value, 10) || 34; if (bgTolLbl) bgTolLbl.textContent = state.bgTolerance; renderPreview(); };
 
     // Base Sheet
     const useSheetEl = document.getElementById('qc-use-sheet');
