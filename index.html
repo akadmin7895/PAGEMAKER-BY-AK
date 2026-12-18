@@ -82,17 +82,27 @@
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
+<!-- ── ERROR TRACKER FOR ANDROID WEBVIEW ─────────────────── -->
+<script>
+  window.__pmErrors = [];
+  window.addEventListener('error', function (ev) {
+    var msg = (ev && ev.message ? ev.message : 'Script error') +
+      (ev && ev.filename ? ' @ ' + ev.filename + ':' + ev.lineno : '');
+    window.__pmErrors.push(msg);
+  }, true);
+</script>
+
 <!-- ── CORE MODULES ──────────────────────────────────────────── -->
-<script src="core/contracts.js"></script>
-<script src="core/registry.js"></script>
-<script src="core/color-utils.js"></script>
-<script src="core/tiff-encoder.js"></script>
-<script src="core/zip-encoder.js"></script>
-<script src="core/docx-encoder.js"></script>
-<script src="core/pdf-utils.js"></script>
-<script src="core/bg-remover.js"></script>
-<script src="core/project-store.js"></script>
-<script src="core/studio-shell.js"></script>
+<script src="core/contracts.js" onerror="window.__pmErrors.push('Failed: core/contracts.js')"></script>
+<script src="core/registry.js" onerror="window.__pmErrors.push('Failed: core/registry.js')"></script>
+<script src="core/color-utils.js" onerror="window.__pmErrors.push('Failed: core/color-utils.js')"></script>
+<script src="core/tiff-encoder.js" onerror="window.__pmErrors.push('Failed: core/tiff-encoder.js')"></script>
+<script src="core/zip-encoder.js" onerror="window.__pmErrors.push('Failed: core/zip-encoder.js')"></script>
+<script src="core/docx-encoder.js" onerror="window.__pmErrors.push('Failed: core/docx-encoder.js')"></script>
+<script src="core/pdf-utils.js" onerror="window.__pmErrors.push('Failed: core/pdf-utils.js')"></script>
+<script src="core/bg-remover.js" onerror="window.__pmErrors.push('Failed: core/bg-remover.js')"></script>
+<script src="core/project-store.js" onerror="window.__pmErrors.push('Failed: core/project-store.js')"></script>
+<script src="core/studio-shell.js" onerror="window.__pmErrors.push('Failed: core/studio-shell.js')"></script>
 
 <!-- ── TOOL MODULES ──────────────────────────────────────────── -->
 <script src="tools/polaroid-maker/index.js"></script>
@@ -117,8 +127,12 @@
       } catch (err) {
         const vp = document.getElementById('studio-viewport');
         if (vp) {
-          vp.innerHTML = '<div style="padding:24px;color:#fca5a5;font-family:monospace;font-size:13px;">Studio startup error: ' +
-            (err && err.message ? err.message : String(err)) + '</div>';
+          const diag = [
+            'Studio startup error: ' + (err && err.message ? err.message : String(err)),
+            'Contracts=' + (typeof window.StudioContracts) + ', Registry=' + (typeof window.ToolRegistry) + ', Shell=' + (typeof window.StudioShell),
+            'Errors(' + (window.__pmErrors ? window.__pmErrors.length : 0) + '): ' + (window.__pmErrors || []).join(' | ')
+          ].join('\n');
+          vp.innerHTML = '<pre style="padding:20px;color:#fca5a5;font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;">' + diag + '</pre>';
         }
         console.error(err);
       }
