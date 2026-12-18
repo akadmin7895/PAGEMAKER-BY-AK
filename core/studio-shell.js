@@ -66,9 +66,11 @@ window.StudioShell = {
     const sub = document.getElementById('studio-active-tool-label');
     if (sub) sub.textContent = 'Modular Print & Imposition Studio';
 
-    const url = new URL(window.location.href);
-    url.searchParams.delete('tool');
-    window.history.replaceState({}, '', url.toString());
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tool');
+      window.history.replaceState({}, '', url.toString());
+    } catch (_) {}
 
     const viewport = document.getElementById('studio-viewport');
     if (!viewport) return;
@@ -148,9 +150,11 @@ window.StudioShell = {
     const sub = document.getElementById('studio-active-tool-label');
     if (sub) sub.textContent = `${tool.icon || ''} ${tool.name}`;
 
-    const url = new URL(window.location.href);
-    url.searchParams.set('tool', toolId);
-    window.history.replaceState({}, '', url.toString());
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tool', toolId);
+      window.history.replaceState({}, '', url.toString());
+    } catch (_) {}
 
     // Mount tool into viewport
     const viewport = document.getElementById('studio-viewport');
