@@ -99,8 +99,9 @@ window.StudioShell = {
             </div>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <a href="downloads/PageMakerByAK.apk" download="PageMakerByAK.apk" class="btn btn-primary btn-sm" style="text-decoration:none;">
-              &#128241; Android APK
+            <a href="downloads/PageMakerByAK.apk" download="PageMakerByAK.apk" class="apk-bubble-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              Android APK
             </a>
           </div>
         </div>
