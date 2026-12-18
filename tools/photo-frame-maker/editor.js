@@ -211,23 +211,30 @@ window.PhotoFrameEditor = (() => {
   }
 
   function renderSheet(canvas, doc, assetMap, options = {}) {
-    const { selectedSlotId = null, cleanPreview = false, snapLines = [] } = options;
+    const { selectedSlotId = null, cleanPreview = false, snapLines = [], exportDpi = null } = options;
     const bleed = doc.margins.bleedMm || 0;
     const totalWmm = doc.sheet.widthMm + bleed * 2;
     const totalHmm = doc.sheet.heightMm + bleed * 2;
 
-    const wrap = canvas.parentElement;
-    const maxW = Math.max(300, (wrap?.clientWidth || 720) - 36);
-    const maxH = Math.max(300, (wrap?.clientHeight || 560) - 36);
-    const pxPerMm = Math.min(maxW / totalWmm, maxH / totalHmm);
-
-    const dpr = window.devicePixelRatio || 1;
-    const dispW = Math.round(totalWmm * pxPerMm);
-    const dispH = Math.round(totalHmm * pxPerMm);
+    let pxPerMm, dpr, dispW, dispH;
+    if (exportDpi && exportDpi > 0) {
+      pxPerMm = exportDpi / 25.4;
+      dpr = 1;
+      dispW = Math.round(totalWmm * pxPerMm);
+      dispH = Math.round(totalHmm * pxPerMm);
+    } else {
+      const wrap = canvas.parentElement;
+      const maxW = Math.max(300, (wrap?.clientWidth || 720) - 36);
+      const maxH = Math.max(300, (wrap?.clientHeight || 560) - 36);
+      pxPerMm = Math.min(maxW / totalWmm, maxH / totalHmm);
+      dpr = window.devicePixelRatio || 1;
+      dispW = Math.round(totalWmm * pxPerMm);
+      dispH = Math.round(totalHmm * pxPerMm);
+      canvas.style.width = `${dispW}px`;
+      canvas.style.height = `${dispH}px`;
+    }
     canvas.width = Math.round(dispW * dpr);
     canvas.height = Math.round(dispH * dpr);
-    canvas.style.width = `${dispW}px`;
-    canvas.style.height = `${dispH}px`;
 
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

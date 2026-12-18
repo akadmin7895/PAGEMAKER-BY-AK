@@ -295,11 +295,13 @@ window.PhotoFramePdfExport = (() => {
    */
   async function exportPdf(doc, assetMap, options = {}) {
     const {
+      colorMode = 'cmyk',
       iccBytes = null,
       iccProfileName = 'Coated FOGRA39 (ISO 12647-2:2004)',
       onProgress = () => {},
       shouldCancel = () => false
     } = options;
+    const isRgb = colorMode === 'rgb';
 
     if (typeof PDFLib === 'undefined') throw new Error('pdf-lib is not loaded.');
 
@@ -362,21 +364,36 @@ window.PhotoFramePdfExport = (() => {
         }
       }
 
-      // 2. Photo XObject (/DeviceCMYK)
+      // 2. Photo XObject (/DeviceCMYK or /DeviceRGB)
       const asset = slot.photo ? assetMap.get(slot.photo.assetId) : null;
       if (slot.photo && asset && asset.blob) {
         const { rgba, width, height } = await rasterizeSlotFromOriginal(slot, asset);
-        const { cmyk: cmykBytes, engine } = await convertRgbaToCmyk(rgba, width * height, iccBytes);
-        colorEngineUsed = engine;
+        let rawChannelBytes, csName;
+        if (isRgb) {
+          const n = width * height;
+          rawChannelBytes = new Uint8Array(n * 3);
+          for (let p = 0, j = 0; p < n * 4; p += 4) {
+            rawChannelBytes[j++] = rgba[p];
+            rawChannelBytes[j++] = rgba[p + 1];
+            rawChannelBytes[j++] = rgba[p + 2];
+          }
+          csName = 'DeviceRGB';
+          colorEngineUsed = 'sRGB-Direct';
+        } else {
+          const res = await convertRgbaToCmyk(rgba, width * height, iccBytes);
+          rawChannelBytes = res.cmyk;
+          csName = 'DeviceCMYK';
+          colorEngineUsed = res.engine;
+        }
 
-        const compressed = await deflateBytes(cmykBytes);
-        const streamBytes = compressed || cmykBytes;
+        const compressed = await deflateBytes(rawChannelBytes);
+        const streamBytes = compressed || rawChannelBytes;
         const dictObj = {
           Type: PDFName.of('XObject'),
           Subtype: PDFName.of('Image'),
           Width: PDFNumber.of(width),
           Height: PDFNumber.of(height),
-          ColorSpace: PDFName.of('DeviceCMYK'),
+          ColorSpace: PDFName.of(csName),
           BitsPerComponent: PDFNumber.of(8)
         };
         if (compressed) dictObj.Filter = PDFName.of('FlateDecode');

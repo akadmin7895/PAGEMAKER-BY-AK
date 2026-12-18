@@ -280,12 +280,37 @@
           </div>
         </div>
 
-        <!-- TAB 4: PREFLIGHT & CMYK PDF EXPORT -->
+        <!-- TAB 4: PREFLIGHT & MULTI-FORMAT EXPORT -->
         <div class="pfm-panel" id="pfm-panel-export" style="display:none;">
           <div class="card">
-            <div class="card-title">CMYK Output &amp; ICC Profile</div>
+            <div class="card-title">Output Format, Color &amp; Quality</div>
             <div class="form-group">
-              <label class="form-label">Output ICC Profile</label>
+              <label class="form-label">Output Format</label>
+              <select class="select" id="pfm-exp-format">
+                <option value="pdf">PDF — Vector + 600 PPI Photos (.pdf)</option>
+                <option value="tiff">TIFF — Uncompressed Print Image (.tif)</option>
+                <option value="png">PNG — Lossless High-Res (.png)</option>
+                <option value="jpeg">JPEG — High Quality 98% (.jpg)</option>
+              </select>
+            </div>
+            <div class="form-row" style="margin-top:8px;">
+              <div class="form-group">
+                <label class="form-label">Color Space</label>
+                <select class="select" id="pfm-exp-color">
+                  <option value="cmyk">CMYK (Press / Print Ready)</option>
+                  <option value="rgb">RGB (Digital / Photo Lab)</option>
+                </select>
+              </div>
+              <div class="form-group" id="pfm-exp-dpi-wrap">
+                <label class="form-label">Resolution (DPI)</label>
+                <select class="select" id="pfm-exp-dpi">
+                  <option value="300" selected>300 DPI (Print)</option>
+                  <option value="600">600 DPI (Ultra High)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" id="pfm-icc-wrap" style="margin-top:8px;">
+              <label class="form-label">CMYK ICC Profile</label>
               <select class="select" id="pfm-icc-select">
                 <option value="fogra39">Coated FOGRA39 (ISO 12647-2:2004)</option>
                 <option value="swop">U.S. Web Coated (SWOP) v2</option>
@@ -308,8 +333,8 @@
             <button class="btn btn-secondary btn-sm btn-full" id="pfm-run-preflight" style="margin-top:8px;">Re-run Preflight</button>
           </div>
 
-          <button class="btn btn-primary btn-full" id="pfm-export-pdf-btn" style="height:42px; font-size:13px;">
-            &#128424; Finalize &amp; Export CMYK PDF
+          <button class="btn btn-primary btn-full" id="pfm-export-pdf-btn" style="height:44px; font-size:13px;">
+            &#11015; Finalize &amp; Download Output
           </button>
         </div>
       </aside>
@@ -328,6 +353,7 @@
           </div>
           <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
             <button class="btn btn-secondary btn-sm" id="pfm-clean-preview">👁 Clean Preview</button>
+            <button class="btn btn-primary btn-sm" id="pfm-quick-export-tab" title="Choose CMYK / RGB & Download Format">⬇ Export</button>
           </div>
         </div>
         <div class="canvas-wrap" id="pfm-canvas-wrap">
@@ -1228,7 +1254,34 @@
       document.getElementById('pfm-icc-status').textContent = `Loaded ICC: ${f.name} (${(iccBytes.byteLength / 1024).toFixed(0)} KB)`;
     };
     document.getElementById('pfm-run-preflight').onclick = refreshPreflight;
+    const quickExpBtn = document.getElementById('pfm-quick-export-tab');
+    if (quickExpBtn) {
+      quickExpBtn.onclick = () => {
+        const expTab = document.querySelector('.pfm-tab[data-tab="export"]');
+        if (expTab) expTab.click();
+      };
+    }
+
+    const fmtSel = document.getElementById('pfm-exp-format');
+    const colSel = document.getElementById('pfm-exp-color');
+    const syncExportControls = () => {
+      const fmt = fmtSel ? fmtSel.value : 'pdf';
+      const col = colSel ? colSel.value : 'cmyk';
+      const dpiWrap = document.getElementById('pfm-exp-dpi-wrap');
+      const iccWrap = document.getElementById('pfm-icc-wrap');
+      if (dpiWrap) dpiWrap.style.display = fmt === 'pdf' ? 'none' : '';
+      if (iccWrap) iccWrap.style.display = (col === 'cmyk' && (fmt === 'pdf' || fmt === 'tiff')) ? '' : 'none';
+    };
+    if (fmtSel) fmtSel.onchange = syncExportControls;
+    if (colSel) colSel.onchange = syncExportControls;
+    syncExportControls();
+
     document.getElementById('pfm-export-pdf-btn').onclick = async () => {
+      const fmt = fmtSel ? fmtSel.value : 'pdf';
+      const colorMode = colSel ? colSel.value : 'cmyk';
+      const dpi = parseInt(document.getElementById('pfm-exp-dpi')?.value || '300', 10);
+      const baseName = (doc.name || 'photo_frame_sheet').replace(/[^a-z0-9_-]/gi, '_');
+
       doc.exportOptions.cutLines = document.getElementById('pfm-exp-cut').checked;
       doc.exportOptions.cropMarks = document.getElementById('pfm-exp-crop').checked;
       const pre = window.PhotoFramePdfExport.runPreflight(doc);
@@ -1237,22 +1290,59 @@
         return;
       }
       exportCancelled = false;
-      window.StudioShell.showProgress('Exporting CMYK Vector PDF…', 5, 'Preparing slots…');
+      window.StudioShell.showProgress(`Exporting ${fmt.toUpperCase()} (${colorMode.toUpperCase()})…`, 10, 'Preparing high-resolution output…');
       try {
-        const { pdfBytes, colorEngineUsed } = await window.PhotoFramePdfExport.exportPdf(doc, assetMap, {
-          iccBytes,
-          iccProfileName,
-          onProgress: (pct, msg) => window.StudioShell.updateProgress(pct, msg),
-          shouldCancel: () => exportCancelled
-        });
-        window.StudioShell.hideProgress();
-        const payload = window.StudioContracts.createPayload({
-          kind: 'pdf',
-          filename: `${(doc.name || 'photo_frame_sheet').replace(/[^a-z0-9_-]/gi, '_')}_cmyk.pdf`,
-          mimeType: 'application/pdf',
-          pdfBytes
-        });
-        window.StudioShell.showExportModal(payload, `${colorEngineUsed} • ${doc.sheet.widthMm.toFixed(1)}×${doc.sheet.heightMm.toFixed(1)} mm`);
+        if (fmt === 'pdf') {
+          const { pdfBytes, colorEngineUsed } = await window.PhotoFramePdfExport.exportPdf(doc, assetMap, {
+            colorMode,
+            iccBytes,
+            iccProfileName,
+            onProgress: (pct, msg) => window.StudioShell.updateProgress(pct, msg),
+            shouldCancel: () => exportCancelled
+          });
+          window.StudioShell.hideProgress();
+          const payload = window.StudioContracts.createPayload({
+            kind: 'pdf',
+            filename: `${baseName}_${colorMode}.pdf`,
+            mimeType: 'application/pdf',
+            pdfBytes
+          });
+          window.StudioShell.showExportModal(payload, `${colorMode.toUpperCase()} (${colorEngineUsed}) • ${doc.sheet.widthMm.toFixed(1)}×${doc.sheet.heightMm.toFixed(1)} mm`);
+        } else {
+          // High-Resolution Raster Render (TIFF / PNG / JPEG at 300 or 600 DPI)
+          const off = document.createElement('canvas');
+          window.PhotoFrameEditor.renderSheet(off, doc, assetMap, {
+            cleanPreview: true,
+            exportDpi: dpi
+          });
+          window.StudioShell.updateProgress(65, `Encoding ${fmt.toUpperCase()} at ${dpi} DPI…`);
+          let blob, ext, mime;
+          if (fmt === 'tiff') {
+            const tiffBytes = window.StudioTiffEncoder.encode([off], colorMode, dpi);
+            ext = 'tif';
+            mime = 'image/tiff';
+            blob = new Blob([tiffBytes], { type: mime });
+          } else if (fmt === 'png') {
+            ext = 'png';
+            mime = 'image/png';
+            blob = await new Promise(res => off.toBlob(res, mime));
+          } else {
+            ext = 'jpg';
+            mime = 'image/jpeg';
+            blob = await new Promise(res => off.toBlob(res, mime, 0.98));
+          }
+          off.width = 0; off.height = 0;
+          window.StudioShell.hideProgress();
+          const outName = `${baseName}_${dpi}dpi_${fmt === 'tiff' ? colorMode : 'rgb'}.${ext}`;
+          const payload = window.StudioContracts.createPayload({
+            kind: 'image',
+            filename: outName,
+            mimeType: mime,
+            blob
+          });
+          const colorLabel = fmt === 'tiff' ? colorMode.toUpperCase() : 'sRGB (High Quality)';
+          window.StudioShell.showExportModal(payload, `${dpi} DPI • ${colorLabel} • ${doc.sheet.widthMm.toFixed(1)}×${doc.sheet.heightMm.toFixed(1)} mm`);
+        }
       } catch (err) {
         window.StudioShell.hideProgress();
         alert('Export failed: ' + err.message);
