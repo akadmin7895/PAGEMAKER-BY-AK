@@ -103,10 +103,15 @@ window.PhotoFramePdfExport = (() => {
     const items = [];
     let hasBlockers = false;
 
+    const isLayeredCollage = doc.slots.some(s => (s.zOrder || 0) > 0 || (s.featherMm || 0) > 0 || s.isHero);
     const layoutVal = LE.validateLayout(doc);
     layoutVal.errors.forEach(e => {
-      hasBlockers = true;
-      items.push({ level: 'error', message: e });
+      if (isLayeredCollage && e.includes('overlaps')) {
+        items.push({ level: 'notice', message: `${e} (layered collage)` });
+      } else {
+        hasBlockers = true;
+        items.push({ level: 'error', message: e });
+      }
     });
     layoutVal.warnings.forEach(w => {
       items.push({ level: 'warning', message: w });
