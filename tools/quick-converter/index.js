@@ -67,6 +67,7 @@
               <option value="tiff-multi">TIFF — Multi-Page (.tif)</option>
               <option value="tiff-single">TIFF — Single-Page (.tif / .zip)</option>
               <option value="pdf">PDF Document (.pdf)</option>
+              <option value="docx">Word Document — Editable Text (.docx)</option>
               <option value="png">PNG Image (.png / .zip)</option>
               <option value="jpeg">JPEG Image (.jpg / .zip)</option>
             </select>
@@ -690,6 +691,23 @@
     const targetBytes = (state.useSizeQuality && state.sizeMode === 'target')
       ? Math.max(1024, Math.round(state.targetVal * (state.targetUnit === 'MB' ? 1024 * 1024 : 1024)))
       : null;
+
+    if (fmt === 'docx') {
+      const pdfSrc = state.sourceFiles.find(s => s.type === 'pdf');
+      if (!pdfSrc || !pdfSrc.bytes) {
+        throw new Error('PDF to DOCX (Text Editing) requires a PDF input file.');
+      }
+      window.StudioShell.showProgress('Extracting editable text from PDF to DOCX…', 25);
+      const docxBlob = await window.StudioDocxEncoder.pdfToDocxBlob(pdfSrc.bytes, (cur, tot) => {
+        window.StudioShell.updateProgress(25 + Math.round((cur / tot) * 65), `Extracting page ${cur} of ${tot}…`);
+      });
+      return window.StudioContracts.createPayload({
+        kind: 'blob',
+        filename: `${baseName}_editable.docx`,
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        blob: docxBlob
+      });
+    }
 
     window.StudioShell.showProgress(`Converting ${state.rawCanvases.length} page(s) to ${fmt.toUpperCase()}…`, 25);
     const pages = await buildHighResPages();
