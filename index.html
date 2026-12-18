@@ -78,9 +78,9 @@
   </div>
 </div>
 
-<!-- ── LIBRARIES (non-blocking defer so UI renders immediately) ── -->
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<!-- ── LIBRARIES (async so DOMContentLoaded & UI render immediately) ── -->
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
 <!-- ── CORE MODULES ──────────────────────────────────────────── -->
 <script src="core/contracts.js"></script>
@@ -110,12 +110,28 @@
 <script src="tools/pipeline-builder/index.js"></script>
 
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    window.StudioShell.init();
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+  (function bootPageMaker() {
+    function start() {
+      try {
+        window.StudioShell.init();
+      } catch (err) {
+        const vp = document.getElementById('studio-viewport');
+        if (vp) {
+          vp.innerHTML = '<div style="padding:24px;color:#fca5a5;font-family:monospace;font-size:13px;">Studio startup error: ' +
+            (err && err.message ? err.message : String(err)) + '</div>';
+        }
+        console.error(err);
+      }
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     }
-  });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else {
+      start();
+    }
+  })();
 </script>
 </body>
 </html>
