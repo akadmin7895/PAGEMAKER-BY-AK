@@ -103,6 +103,59 @@
               <div class="drop-subtitle" style="font-size:10.5px;">Auto-fills empty slots; EXIF-aware</div>
             </div>
             <input type="file" id="pfm-photo-input" multiple accept="image/*" style="display:none">
+            <div class="form-group" style="margin-top:8px;">
+              <label class="form-label">Which Photo as Front Hero?</label>
+              <select class="select" id="pfm-hero-photo">
+                <option value="0">Upload photos to choose Front Hero…</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Creative Collage Templates</div>
+            <div class="pfm-pill-row">
+              <button class="pfm-pill" id="pfm-tpl-collage-text">1. Collage + Hero + Text</button>
+              <button class="pfm-pill" id="pfm-tpl-grid-hero">2A. Grid Mosaic + Hero</button>
+              <button class="pfm-pill" id="pfm-tpl-radial-hero">2B. Radial Fan + Hero</button>
+              <button class="pfm-pill" id="pfm-tpl-blended">3. Blended Blurry Edges</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Optional Input Text Box</div>
+            <label class="qc-check-row" style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; font-weight:700;">
+              <input type="checkbox" id="pfm-tb-enable" style="width:16px; height:16px; accent-color:var(--accent);">
+              <span>Place Text Box on Sheet</span>
+            </label>
+            <div id="pfm-tb-opts" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+              <div class="form-group">
+                <label class="form-label">Main Text / Names</label>
+                <input type="text" class="input" id="pfm-tb-title" value="Riyansh ♥ Riya" placeholder="e.g. Riyansh ♥ Riya">
+              </div>
+              <div class="form-group" style="margin-top:6px;">
+                <label class="form-label">Subtitle / Date</label>
+                <input type="text" class="input" id="pfm-tb-sub" value="27 March 2026" placeholder="e.g. 27 March 2026">
+              </div>
+              <div class="form-row" style="margin-top:6px;">
+                <div class="form-group">
+                  <label class="form-label">Font</label>
+                  <select class="select" id="pfm-tb-font">
+                    <option value="'Caveat', cursive" selected>Handwritten (Caveat)</option>
+                    <option value="'Kalam', cursive">Casual (Kalam)</option>
+                    <option value="'Inter', sans-serif">Clean Sans</option>
+                    <option value="Georgia, serif">Classic Serif</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Color</label>
+                  <input type="color" class="input" id="pfm-tb-color" value="#111827" style="height:34px; padding:2px;">
+                </div>
+              </div>
+              <div class="form-row" style="margin-top:6px;">
+                <div class="form-group"><label class="form-label">Size (pt)</label><input type="number" class="input" id="pfm-tb-size" value="28" min="10" max="96"></div>
+                <div class="form-group"><label class="form-label">Y Position (%)</label><input type="number" class="input" id="pfm-tb-y" value="90" min="5" max="98"></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -136,6 +189,11 @@
                 <div class="toggle-row"><span>Lock Aspect Ratio</span><label class="toggle"><input type="checkbox" id="pfm-saspect"><span class="toggle-slider"></span></label></div>
                 <div class="toggle-row"><span>Lock Slot Position</span><label class="toggle"><input type="checkbox" id="pfm-slock"><span class="toggle-slider"></span></label></div>
                 <div class="toggle-row"><span>Mat Cut Line</span><label class="toggle"><input type="checkbox" id="pfm-scut"><span class="toggle-slider"></span></label></div>
+                <div class="toggle-row"><span>Black &amp; White (Grayscale)</span><label class="toggle"><input type="checkbox" id="pfm-sgray"><span class="toggle-slider"></span></label></div>
+              </div>
+              <div class="form-group" style="margin-top:8px;">
+                <label class="form-label">Edge Feather / Blurry Blend (<span id="pfm-feather-lbl">0%</span>)</label>
+                <input type="range" class="adjust-slider" id="pfm-sfeather" min="0" max="45" step="2" value="0" style="width:100%;">
               </div>
               <div style="display:flex; gap:6px; margin-top:8px;">
                 <button class="btn btn-secondary btn-sm" id="pfm-swap-mode" style="flex:1;">&#8644; Swap With Slot…</button>
@@ -322,6 +380,7 @@
       sheet: { presetId: 'a4', ...sheet, customW: 210, customH: 297, customUnit: 'mm' },
       margins,
       guides: { trim: true, bleed: true, safe: true, slotBounds: true, mats: true },
+      textBox: { enabled: false, title: 'Riyansh ♥ Riya', subtitle: '27 March 2026', font: "'Caveat', cursive", color: '#111827', sizePt: 28, yPct: 90 },
       slots: gen.slots,
       exportOptions: { iccProfileId: 'fogra39', cutLines: true, cropMarks: true }
     };
@@ -410,6 +469,12 @@
     document.getElementById('pfm-saspect').checked = !!slot.aspectLocked;
     document.getElementById('pfm-slock').checked = !!slot.locked;
     document.getElementById('pfm-scut').checked = slot.mat?.cutLine !== false;
+    const grayEl = document.getElementById('pfm-sgray');
+    const feathEl = document.getElementById('pfm-sfeather');
+    const feathLbl = document.getElementById('pfm-feather-lbl');
+    if (grayEl) grayEl.checked = !!slot.grayscale;
+    if (feathEl) feathEl.value = slot.featherPct || 0;
+    if (feathLbl) feathLbl.textContent = `${slot.featherPct || 0}%`;
 
     const p = slot.photo;
     const fitMode = p?.fitMode || 'fill';
@@ -470,11 +535,25 @@
     list.innerHTML = res.items.map(it => `<div class="pfm-preflight-item ${it.level}">${it.message}</div>`).join('');
   }
 
+  function refreshHeroPhotoSelector() {
+    const sel = document.getElementById('pfm-hero-photo');
+    if (!sel) return;
+    const entries = Array.from(assetMap.entries());
+    if (!entries.length) {
+      sel.innerHTML = `<option value="0">Upload photos to choose Front Hero…</option>`;
+      return;
+    }
+    const cur = sel.value || '0';
+    sel.innerHTML = entries.map(([id, a], idx) => `<option value="${idx}">${idx + 1}. ${a.name || id}</option>`).join('');
+    if (Number(cur) < entries.length) sel.value = cur;
+  }
+
   function refreshAll() {
     refreshCanvas();
     refreshStats();
     refreshSlotPanel();
     refreshLayoutOptionButtons();
+    refreshHeroPhotoSelector();
   }
 
   async function ingestPhotoFiles(files, targetSlotId = null) {
@@ -493,6 +572,7 @@
       const assetId = 'ast_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
 
       assetMap.set(assetId, {
+        name: file.name,
         blob: file,
         previewImg: prev.img,
         url: prev.url,
@@ -864,6 +944,71 @@
     document.getElementById('pfm-saspect').onchange = e => updateSelSlot(s => { s.aspectLocked = e.target.checked; });
     document.getElementById('pfm-slock').onchange = e => updateSelSlot(s => { s.locked = e.target.checked; });
     document.getElementById('pfm-scut').onchange = e => updateSelSlot(s => { s.mat.cutLine = e.target.checked; });
+    document.getElementById('pfm-sgray').onchange = e => updateSelSlot(s => { s.grayscale = e.target.checked; });
+    document.getElementById('pfm-sfeather').oninput = e => {
+      const s = doc.slots.find(x => x.id === selectedSlotId);
+      if (s) {
+        s.featherPct = parseInt(e.target.value, 10) || 0;
+        document.getElementById('pfm-feather-lbl').textContent = `${s.featherPct}%`;
+        refreshCanvas();
+      }
+    };
+
+    // Creative Collage Templates & Front Hero Photo Selector
+    const getUploadedPhotoObjects = () => Array.from(assetMap.entries()).map(([assetId, a]) => ({
+      assetId, fileName: a.name || assetId, origW: a.origW, origH: a.origH, exifOrientation: a.exifOrientation,
+      panX: 0, panY: 0, zoom: 1, fitMode: 'fill', rotateDeg: 0, flipH: false, flipV: false
+    }));
+    const getHeroIdx = () => Math.max(0, parseInt(document.getElementById('pfm-hero-photo')?.value, 10) || 0);
+
+    document.getElementById('pfm-hero-photo').onchange = () => {
+      const photos = getUploadedPhotoObjects();
+      const hIdx = getHeroIdx();
+      const heroSlot = doc.slots.find(s => s.isHero);
+      if (heroSlot && photos[hIdx]) {
+        pushHistory();
+        heroSlot.photo = photos[hIdx];
+        refreshAll();
+      }
+    };
+
+    document.getElementById('pfm-tpl-collage-text').onclick = () => {
+      pushHistory();
+      const res = LE.generateHeroMosaic({ sheet: doc.sheet, margins: doc.margins, bgCols: 3, bgRows: 4, bottomReserveMm: doc.sheet.heightMm * 0.16, existingPhotos: getUploadedPhotoObjects(), heroIndex: getHeroIdx() });
+      if (res.ok) { doc.slots = res.slots; doc.textBox.enabled = true; document.getElementById('pfm-tb-enable').checked = true; document.getElementById('pfm-tb-opts').style.display = 'block'; selectedSlotId = 'hero_front'; refreshAll(); }
+    };
+    document.getElementById('pfm-tpl-grid-hero').onclick = () => {
+      pushHistory();
+      const res = LE.generateHeroMosaic({ sheet: doc.sheet, margins: doc.margins, bgCols: 5, bgRows: 8, bottomReserveMm: 0, existingPhotos: getUploadedPhotoObjects(), heroIndex: getHeroIdx() });
+      if (res.ok) { doc.slots = res.slots; selectedSlotId = 'hero_front'; refreshAll(); }
+    };
+    document.getElementById('pfm-tpl-radial-hero').onclick = () => {
+      pushHistory();
+      const res = LE.generateRadialMosaicHero({ sheet: doc.sheet, margins: doc.margins, existingPhotos: getUploadedPhotoObjects(), heroIndex: getHeroIdx() });
+      if (res.ok) { doc.slots = res.slots; selectedSlotId = 'hero_front'; refreshAll(); }
+    };
+    document.getElementById('pfm-tpl-blended').onclick = () => {
+      pushHistory();
+      const res = LE.generateBlendedCollage({ sheet: doc.sheet, margins: doc.margins, existingPhotos: getUploadedPhotoObjects(), heroIndex: getHeroIdx() });
+      if (res.ok) { doc.slots = res.slots; selectedSlotId = 'hero_front'; refreshAll(); }
+    };
+
+    // Optional Input Text Box
+    const syncTextBox = () => {
+      doc.textBox.enabled = document.getElementById('pfm-tb-enable').checked;
+      document.getElementById('pfm-tb-opts').style.display = doc.textBox.enabled ? 'block' : 'none';
+      doc.textBox.title = document.getElementById('pfm-tb-title').value;
+      doc.textBox.subtitle = document.getElementById('pfm-tb-sub').value;
+      doc.textBox.font = document.getElementById('pfm-tb-font').value;
+      doc.textBox.color = document.getElementById('pfm-tb-color').value;
+      doc.textBox.sizePt = parseInt(document.getElementById('pfm-tb-size').value, 10) || 28;
+      doc.textBox.yPct = parseInt(document.getElementById('pfm-tb-y').value, 10) || 90;
+      refreshCanvas();
+    };
+    ['pfm-tb-enable', 'pfm-tb-title', 'pfm-tb-sub', 'pfm-tb-font', 'pfm-tb-color', 'pfm-tb-size', 'pfm-tb-y'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', syncTextBox);
+      document.getElementById(id)?.addEventListener('change', syncTextBox);
+    });
 
     document.getElementById('pfm-del-slot').onclick = () => {
       pushHistory();

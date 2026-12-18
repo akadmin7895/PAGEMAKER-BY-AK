@@ -128,6 +128,39 @@ window.PhotoFrameEditor = (() => {
     }
   }
 
+  function drawPhotoIntoBox(ctx, img, p, sx, sy, sw, sh, pxPerMm, grayscale = false) {
+    const effW = (p.exifOrientation >= 5 && p.exifOrientation <= 8) ? img.height : img.width;
+    const effH = (p.exifOrientation >= 5 && p.exifOrientation <= 8) ? img.width : img.height;
+    ctx.save();
+    if (grayscale) ctx.filter = 'grayscale(100%)';
+    const cx = sx + sw / 2 + (p.panX || 0) * pxPerMm;
+    const cy = sy + sh / 2 + (p.panY || 0) * pxPerMm;
+    ctx.translate(cx, cy);
+    if (p.rotateDeg) ctx.rotate((p.rotateDeg * Math.PI) / 180);
+    ctx.scale(p.flipH ? -1 : 1, p.flipV ? -1 : 1);
+
+    let drawW, drawH;
+    const zoom = p.zoom || 1;
+    if (p.fitMode === 'stretch') {
+      drawW = sw * zoom;
+      drawH = sh * zoom;
+    } else if (p.fitMode === 'fit') {
+      const sc = Math.min(sw / effW, sh / effH) * zoom;
+      drawW = effW * sc;
+      drawH = effH * sc;
+    } else {
+      const sc = Math.max(sw / effW, sh / effH) * zoom;
+      drawW = effW * sc;
+      drawH = effH * sc;
+    }
+
+    ctx.translate(-drawW / 2, -drawH / 2);
+    ctx.scale(drawW / effW, drawH / effH);
+    applyExifTransform(ctx, p.exifOrientation || 1, effW, effH);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
   function cmykToCssPreview([c, m, y, k]) {
     const r = Math.round(255 * (1 - c) * (1 - k));
     const g = Math.round(255 * (1 - m) * (1 - k));
@@ -208,8 +241,11 @@ window.PhotoFrameEditor = (() => {
     const trimW = doc.sheet.widthMm * pxPerMm;
     const trimH = doc.sheet.heightMm * pxPerMm;
 
+    // Sort slots by zOrder for layered templates (background mosaic -> foreground hero / blended)
+    const sortedSlots = [...doc.slots].sort((a, b) => (a.zOrder || 0) - (b.zOrder || 0));
+
     // Draw Mats & Slots
-    for (const slot of doc.slots) {
+    for (const slot of sortedSlots) {
       const sx = trimX + slot.xMm * pxPerMm;
       const sy = trimY + slot.yMm * pxPerMm;
       const sw = slot.wMm * pxPerMm;
@@ -220,10 +256,10 @@ window.PhotoFrameEditor = (() => {
       if (slot.mat && slot.mat.enabled && (!cleanPreview ? doc.guides.mats : true)) {
         const mPx = (slot.mat.thicknessMm || 0) * pxPerMm;
         ctx.save();
-        ctx.fillStyle = cmykToCssPreview(slot.mat.colorCmyk || [0, 0, 0, 0.06]);
+        ctx.fillStyle = slot.isHero ? '#ffffff' : cmykToCssPreview(slot.mat.colorCmyk || [0, 0, 0, 0.06]);
         traceShapePath(ctx, sx - mPx, sy - mPx, sw + mPx * 2, sh + mPx * 2, slot.shape, rPx + mPx * 0.5);
         ctx.fill();
-        if (slot.mat.cutLine) {
+        if (slot.mat.cutLine && !slot.isHero) {
           ctx.strokeStyle = 'rgba(0,0,0,0.35)';
           ctx.lineWidth = 0.8;
           ctx.stroke();
@@ -231,59 +267,60 @@ window.PhotoFrameEditor = (() => {
         ctx.restore();
       }
 
-      // Slot background
-      ctx.save();
-      traceShapePath(ctx, sx, sy, sw, sh, slot.shape, rPx);
-      ctx.clip();
-
+      // Slot background / photo (with optional grayscale & feathered/blurry submerged edges)
       const asset = slot.photo ? assetMap.get(slot.photo.assetId) : null;
       if (slot.photo && asset && asset.previewImg) {
-        const img = asset.previewImg;
-        const p = slot.photo;
-        const effW = (p.exifOrientation >= 5 && p.exifOrientation <= 8) ? img.height : img.width;
-        const effH = (p.exifOrientation >= 5 && p.exifOrientation <= 8) ? img.width : img.height;
+        const feather = Math.max(0, Math.min(48, slot.featherPct || 0));
+        if (feather > 0) {
+          // Render photo to offscreen canvas and apply soft 4-edge alpha feathering
+          const off = document.createElement('canvas');
+          off.width = Math.max(2, Math.round(sw));
+          off.height = Math.max(2, Math.round(sh));
+          const octx = off.getContext('2d');
+          drawPhotoIntoBox(octx, asset.previewImg, slot.photo, 0, 0, off.width, off.height, pxPerMm, slot.grayscale);
 
-        const cx = sx + sw / 2 + (p.panX || 0) * pxPerMm;
-        const cy = sy + sh / 2 + (p.panY || 0) * pxPerMm;
-        ctx.translate(cx, cy);
-        if (p.rotateDeg) ctx.rotate((p.rotateDeg * Math.PI) / 180);
-        ctx.scale(p.flipH ? -1 : 1, p.flipV ? -1 : 1);
+          // Apply soft edge alpha mask
+          octx.globalCompositeOperation = 'destination-in';
+          const fx = Math.max(2, off.width * (feather / 100));
+          const fy = Math.max(2, off.height * (feather / 100));
 
-        let drawW, drawH;
-        const zoom = p.zoom || 1;
-        if (p.fitMode === 'stretch') {
-          drawW = sw * zoom;
-          drawH = sh * zoom;
-        } else if (p.fitMode === 'fit') {
-          const sc = Math.min(sw / effW, sh / effH) * zoom;
-          drawW = effW * sc;
-          drawH = effH * sc;
+          const gradH = octx.createLinearGradient(0, 0, off.width, 0);
+          gradH.addColorStop(0, 'rgba(0,0,0,0)');
+          gradH.addColorStop(fx / off.width, 'rgba(0,0,0,1)');
+          gradH.addColorStop(1 - fx / off.width, 'rgba(0,0,0,1)');
+          gradH.addColorStop(1, 'rgba(0,0,0,0)');
+          octx.fillStyle = gradH;
+          octx.fillRect(0, 0, off.width, off.height);
+
+          const gradV = octx.createLinearGradient(0, 0, 0, off.height);
+          gradV.addColorStop(0, 'rgba(0,0,0,0)');
+          gradV.addColorStop(fy / off.height, 'rgba(0,0,0,1)');
+          gradV.addColorStop(1 - fy / off.height, 'rgba(0,0,0,1)');
+          gradV.addColorStop(1, 'rgba(0,0,0,0)');
+          octx.fillStyle = gradV;
+          octx.fillRect(0, 0, off.width, off.height);
+
+          ctx.drawImage(off, sx, sy, sw, sh);
         } else {
-          // fill
-          const sc = Math.max(sw / effW, sh / effH) * zoom;
-          drawW = effW * sc;
-          drawH = effH * sc;
+          ctx.save();
+          traceShapePath(ctx, sx, sy, sw, sh, slot.shape, rPx);
+          ctx.clip();
+          drawPhotoIntoBox(ctx, asset.previewImg, slot.photo, sx, sy, sw, sh, pxPerMm, slot.grayscale);
+          ctx.restore();
         }
-
-        ctx.save();
-        ctx.translate(-drawW / 2, -drawH / 2);
-        const ori = p.exifOrientation || 1;
-        const scaleX = drawW / effW;
-        const scaleY = drawH / effH;
-        ctx.scale(scaleX, scaleY);
-        applyExifTransform(ctx, ori, effW, effH);
-        ctx.drawImage(img, 0, 0);
-        ctx.restore();
       } else {
-        ctx.fillStyle = '#e2e8f0';
+        ctx.save();
+        traceShapePath(ctx, sx, sy, sw, sh, slot.shape, rPx);
+        ctx.clip();
+        ctx.fillStyle = slot.grayscale ? '#cbd5e1' : '#e2e8f0';
         ctx.fillRect(sx, sy, sw, sh);
         ctx.fillStyle = '#64748b';
         ctx.font = '600 11px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(slot.id.replace('slot_', '#'), sx + sw / 2, sy + sh / 2);
+        ctx.fillText(slot.isHero ? 'FRONT HERO' : slot.id.replace('slot_', '#'), sx + sw / 2, sy + sh / 2);
+        ctx.restore();
       }
-      ctx.restore();
 
       // Slot bounds / selection / warning
       if (!cleanPreview) {
@@ -311,6 +348,26 @@ window.PhotoFrameEditor = (() => {
           ctx.fillText('DISTORTED', sx + 40, sy + 12);
         }
       }
+    }
+
+      // Optional Input Text Box Overlay (only rendered when enabled)
+    if (doc.textBox && doc.textBox.enabled) {
+      const tb = doc.textBox;
+      const yPos = trimY + trimH * ((tb.yPct ?? 88) / 100);
+      const fontSz = Math.max(12, Math.round((tb.sizePt || 26) * (pxPerMm / 2.834)));
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = tb.color || '#111827';
+      ctx.font = `700 ${fontSz}px ${tb.font || "'Caveat', cursive"}`;
+      if (tb.title) {
+        ctx.fillText(tb.title, trimX + trimW / 2, yPos);
+      }
+      if (tb.subtitle) {
+        ctx.font = `600 ${Math.max(9, Math.round(fontSz * 0.45))}px 'Inter', sans-serif`;
+        ctx.fillText(tb.subtitle, trimX + trimW / 2, yPos + fontSz * 0.85);
+      }
+      ctx.restore();
     }
 
     // Guides (Bleed, Trim, Safe Margin) — never exported

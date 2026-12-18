@@ -108,7 +108,7 @@
     );
   }
 
-  function makeSlot(id, xMm, yMm, wMm, hMm, matMm, shape = 'rect', aspectLocked = false, photo = null) {
+  function makeSlot(id, xMm, yMm, wMm, hMm, matMm, shape = 'rect', aspectLocked = false, photo = null, extra = {}) {
     return {
       id,
       xMm: Number(xMm.toFixed(4)),
@@ -119,6 +119,10 @@
       cornerRadiusMm: shape === 'rounded' ? Math.min(6, Math.min(wMm, hMm) * 0.1) : 0,
       aspectLocked,
       locked: false,
+      zOrder: extra.zOrder || 0,
+      grayscale: !!extra.grayscale,
+      featherPct: extra.featherPct || 0, // 0..45 blurry submerged edges
+      isHero: !!extra.isHero,
       mat: {
         enabled: matMm > 0,
         thicknessMm: matMm,
@@ -282,6 +286,150 @@
 
   function cellHFromRow(rowH) { return rowH; }
 
+  /**
+   * Creative Template 1 & 2A: B&W Background Grid Mosaic + Centered Color Front Hero
+   */
+  function generateHeroMosaic({ sheet, margins, bgCols = 3, bgRows = 4, bottomReserveMm = 0, existingPhotos = [], heroIndex = 0 }) {
+    const inset = Math.max(margins.outerMm || 0, margins.safeMm || 0);
+    const avW = sheet.widthMm - inset * 2;
+    const avH = sheet.heightMm - inset * 2 - bottomReserveMm;
+    const gutter = Math.max(1, margins.gutterMm || 2);
+
+    const cellW = (avW - gutter * (bgCols - 1)) / bgCols;
+    const cellH = (avH - gutter * (bgRows - 1)) / bgRows;
+    if (cellW <= 5 || cellH <= 5) {
+      return { ok: false, error: 'Sheet too small for mosaic grid.', slots: [] };
+    }
+
+    const bgPhotos = existingPhotos.filter((_, idx) => idx !== heroIndex);
+    const slots = [];
+    let pIdx = 0;
+    for (let r = 0; r < bgRows; r++) {
+      for (let c = 0; c < bgCols; c++) {
+        const photo = bgPhotos.length ? bgPhotos[pIdx % bgPhotos.length] : null;
+        slots.push(makeSlot(
+          `bg_${r * bgCols + c + 1}`,
+          inset + c * (cellW + gutter),
+          inset + r * (cellH + gutter),
+          cellW,
+          cellH,
+          0,
+          'rect',
+          false,
+          photo,
+          { zOrder: 1, grayscale: true }
+        ));
+        pIdx++;
+      }
+    }
+
+    // Centered Front Hero Slot
+    const heroW = avW * 0.56;
+    const heroH = avH * 0.62;
+    const heroX = inset + (avW - heroW) / 2;
+    const heroY = inset + (avH - heroH) * 0.55;
+    slots.push(makeSlot(
+      'hero_front',
+      heroX,
+      heroY,
+      heroW,
+      heroH,
+      3,
+      'rounded',
+      false,
+      existingPhotos[heroIndex] || null,
+      { zOrder: 10, grayscale: false, isHero: true }
+    ));
+
+    return { ok: true, style: 'hero_mosaic', label: `Mosaic (${bgCols}×${bgRows}) + Front Hero`, slots };
+  }
+
+  /**
+   * Creative Template 2B: Radial Fan Mosaic + Front Hero
+   */
+  function generateRadialMosaicHero({ sheet, margins, existingPhotos = [], heroIndex = 0 }) {
+    const inset = Math.max(margins.outerMm || 0, margins.safeMm || 0);
+    const avW = sheet.widthMm - inset * 2;
+    const avH = sheet.heightMm - inset * 2;
+    const bgPhotos = existingPhotos.filter((_, idx) => idx !== heroIndex);
+    const slots = [];
+
+    const centerX = inset + avW * 0.72;
+    const centerY = inset + avH * 0.52;
+    const rings = [
+      { radius: Math.min(avW, avH) * 0.34, count: 10, size: Math.min(avW, avH) * 0.13 },
+      { radius: Math.min(avW, avH) * 0.50, count: 14, size: Math.min(avW, avH) * 0.14 },
+      { radius: Math.min(avW, avH) * 0.66, count: 18, size: Math.min(avW, avH) * 0.15 }
+    ];
+
+    let pIdx = 0;
+    rings.forEach((ring, rIdx) => {
+      for (let i = 0; i < ring.count; i++) {
+        const ang = (Math.PI * 0.55) + (i / Math.max(1, ring.count - 1)) * (Math.PI * 0.95);
+        const cx = centerX + Math.cos(ang) * ring.radius;
+        const cy = centerY + Math.sin(ang) * ring.radius;
+        const x = cx - ring.size / 2;
+        const y = cy - ring.size / 2;
+        if (x + ring.size < inset || x > inset + avW || y + ring.size < inset || y > inset + avH) continue;
+        const photo = bgPhotos.length ? bgPhotos[pIdx % bgPhotos.length] : null;
+        slots.push(makeSlot(
+          `rad_${rIdx}_${i}`,
+          Math.max(inset, Math.min(inset + avW - ring.size, x)),
+          Math.max(inset, Math.min(inset + avH - ring.size, y)),
+          ring.size,
+          ring.size,
+          1.5,
+          'rect',
+          true,
+          photo,
+          { zOrder: 1, grayscale: true }
+        ));
+        pIdx++;
+      }
+    });
+
+    const heroW = avW * 0.54;
+    const heroH = avH * 0.68;
+    slots.push(makeSlot(
+      'hero_front',
+      inset + avW * 0.20,
+      inset + avH * 0.22,
+      heroW,
+      heroH,
+      0,
+      'rounded',
+      false,
+      existingPhotos[heroIndex] || null,
+      { zOrder: 10, grayscale: false, isHero: true }
+    ));
+
+    return { ok: true, style: 'radial_hero', label: 'Radial Mosaic + Front Hero', slots };
+  }
+
+  /**
+   * Creative Template 3: Feathered / Blended Edge Collage (photos submerge into each other)
+   */
+  function generateBlendedCollage({ sheet, margins, existingPhotos = [], heroIndex = 0 }) {
+    const inset = Math.max(margins.outerMm || 0, margins.safeMm || 0);
+    const avW = sheet.widthMm - inset * 2;
+    const avH = sheet.heightMm - inset * 2;
+    const others = existingPhotos.filter((_, idx) => idx !== heroIndex);
+    const p = i => (others[i] || existingPhotos[i] || null);
+
+    const slots = [
+      // Large soft-blended top/right backdrop (B&W)
+      makeSlot('blend_backdrop', inset + avW * 0.12, inset, avW * 0.88, avH * 0.58, 0, 'rect', false, p(0), { zOrder: 1, grayscale: true, featherPct: 28 }),
+      // Mid-left color photo submerged into backdrop
+      makeSlot('blend_left', inset, inset + avH * 0.20, avW * 0.50, avH * 0.44, 0, 'rect', false, p(1), { zOrder: 3, grayscale: false, featherPct: 26 }),
+      // Bottom-left hero photo
+      makeSlot('hero_front', inset + avW * 0.02, inset + avH * 0.52, avW * 0.56, avH * 0.48, 0, 'rect', false, existingPhotos[heroIndex] || p(2), { zOrder: 6, grayscale: false, featherPct: 24, isHero: true }),
+      // Bottom-right detail photo
+      makeSlot('blend_detail', inset + avW * 0.48, inset + avH * 0.58, avW * 0.52, avH * 0.42, 0, 'rect', false, p(3), { zOrder: 5, grayscale: false, featherPct: 28 })
+    ];
+
+    return { ok: true, style: 'blended_edges', label: 'Blended / Feathered Edges', slots };
+  }
+
   function generateLayoutOptions(params) {
     const options = [];
     const u = generateUniformGrid(params);
@@ -322,6 +470,11 @@
 
     for (let i = 0; i < outers.length; i++) {
       for (let j = i + 1; j < outers.length; j++) {
+        const a = outers[i].slot;
+        const b = outers[j].slot;
+        if ((a.zOrder || 0) !== (b.zOrder || 0) || a.isHero || b.isHero || (a.featherPct || 0) > 0 || (b.featherPct || 0) > 0) {
+          continue;
+        }
         if (boxesOverlap(outers[i].box, outers[j].box)) {
           errors.push(`${outers[i].id} overlaps ${outers[j].id}.`);
         }
@@ -421,6 +574,9 @@
     generateUniformGrid,
     generateHeroSupporting,
     generateMixedCollage,
+    generateHeroMosaic,
+    generateRadialMosaicHero,
+    generateBlendedCollage,
     generateLayoutOptions,
     validateLayout,
     reflowOnOrientationChange

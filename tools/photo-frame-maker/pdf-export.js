@@ -202,10 +202,48 @@ window.PhotoFramePdfExport = (() => {
       drawH = effH * sc;
     }
 
+    if (slot.grayscale) ctx.filter = 'grayscale(100%)';
     ctx.translate(-drawW / 2, -drawH / 2);
     ctx.scale(drawW / effW, drawH / effH);
     Editor.applyExifTransform(ctx, ori, effW, effH);
     ctx.drawImage(img, 0, 0);
+
+    if ((slot.featherPct || 0) > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.filter = 'none';
+      const feather = Math.min(48, slot.featherPct);
+      const fx = Math.max(2, outW * (feather / 100));
+      const fy = Math.max(2, outH * (feather / 100));
+      ctx.globalCompositeOperation = 'destination-in';
+
+      const gradH = ctx.createLinearGradient(0, 0, outW, 0);
+      gradH.addColorStop(0, 'rgba(0,0,0,0)');
+      gradH.addColorStop(fx / outW, 'rgba(0,0,0,1)');
+      gradH.addColorStop(1 - fx / outW, 'rgba(0,0,0,1)');
+      gradH.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gradH;
+      ctx.fillRect(0, 0, outW, outH);
+
+      const gradV = ctx.createLinearGradient(0, 0, 0, outH);
+      gradV.addColorStop(0, 'rgba(0,0,0,0)');
+      gradV.addColorStop(fy / outH, 'rgba(0,0,0,1)');
+      gradV.addColorStop(1 - fy / outH, 'rgba(0,0,0,1)');
+      gradV.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gradV;
+      ctx.fillRect(0, 0, outW, outH);
+
+      // Composite feathered photo onto white background for CMYK output
+      const bg = document.createElement('canvas');
+      bg.width = outW; bg.height = outH;
+      const bctx = bg.getContext('2d');
+      bctx.fillStyle = '#ffffff';
+      bctx.fillRect(0, 0, outW, outH);
+      bctx.drawImage(canvas, 0, 0);
+      const rgba = bctx.getImageData(0, 0, outW, outH).data;
+      bg.width = 0; bg.height = 0;
+      canvas.width = 0; canvas.height = 0;
+      return { rgba, width: outW, height: outH };
+    }
 
     const rgba = ctx.getImageData(0, 0, outW, outH).data;
     // Free canvas memory immediately
@@ -283,12 +321,13 @@ window.PhotoFramePdfExport = (() => {
     // Pure CMYK white background (0,0,0,0) — no RGB objects
     page.drawRectangle({ x: 0, y: 0, width: mediaWpt, height: mediaHpt, color: cmyk(0, 0, 0, 0) });
 
-    const totalSlots = doc.slots.length;
+    const sortedSlots = [...doc.slots].sort((a, b) => (a.zOrder || 0) - (b.zOrder || 0));
+    const totalSlots = sortedSlots.length;
     let colorEngineUsed = 'Fallback-Matrix';
 
     for (let i = 0; i < totalSlots; i++) {
       if (shouldCancel()) throw new Error('Export cancelled by user.');
-      const slot = doc.slots[i];
+      const slot = sortedSlots[i];
       onProgress(Math.round(((i + 0.5) / Math.max(1, totalSlots)) * 90), `Processing ${slot.id} (${i + 1}/${totalSlots})…`);
 
       // PDF Y is bottom-up
@@ -373,7 +412,21 @@ window.PhotoFramePdfExport = (() => {
       }
     }
 
-    // 4. Trim Crop Marks (K-only)
+    // 4. Optional Vector Text Box (only exported when enabled)
+    if (doc.textBox && doc.textBox.enabled) {
+      const tb = doc.textBox;
+      const yPt = mediaHpt - (bleedPt + trimHpt * ((tb.yPct ?? 88) / 100));
+      const fontSz = tb.sizePt || 26;
+      const kText = cmyk(0, 0, 0, 1);
+      if (tb.title) {
+        page.drawText(tb.title, { x: bleedPt + trimWpt * 0.25, y: yPt, size: fontSz, color: kText });
+      }
+      if (tb.subtitle) {
+        page.drawText(tb.subtitle, { x: bleedPt + trimWpt * 0.35, y: yPt - fontSz * 0.9, size: Math.max(9, fontSz * 0.45), color: kText });
+      }
+    }
+
+    // 5. Trim Crop Marks (K-only)
     if (doc.exportOptions?.cropMarks !== false && bleedPt > 0) {
       const mLen = Math.min(bleedPt * 0.75, 12);
       const gap = 2;
