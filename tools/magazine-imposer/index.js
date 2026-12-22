@@ -394,7 +394,8 @@ const App = {
     const pdfs = files.filter(f => f.type==='application/pdf' || /\.pdf$/i.test(f.name));
     const imgs = files.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
 
-    this.showProgress('Loading files…', 0);
+    this.showProgress('Uploading & reading files…', 4, `${files.length} file(s) selected`);
+    await new Promise(r => setTimeout(r, 20));
     let newPages = [];
 
     try {
@@ -530,12 +531,17 @@ const App = {
     if (typeof pdfjsLib === 'undefined')
       throw new Error('PDF.js library not loaded. Please check your internet connection and refresh the page.');
 
-    // Wait for the worker blob URL to be ready (set up during init)
+    // Wait for the worker blob URL to be ready (with 2.5s cap so it never hangs)
     if (this._workerReady) {
-      await this._workerReady;
+      await Promise.race([this._workerReady, new Promise(r => setTimeout(r, 2500))]);
+    }
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
+    this.updateProgress(`Reading "${file.name}"…`, 10, `${(file.size / (1024 * 1024)).toFixed(2)} MB`);
     const buf = await file.arrayBuffer();
+    this.updateProgress('Parsing PDF document…', 18, file.name);
 
     // Guard against the worker hanging indefinitely (common on file:// pages)
     const TIMEOUT_MS = 20000;
@@ -564,7 +570,11 @@ const App = {
     const pages = [];
 
     for (let i=1; i<=pdf.numPages; i++) {
-      this.updateProgress(`Rendering PDF page ${i} of ${pdf.numPages}…`, (i/pdf.numPages)*80);
+      this.updateProgress(
+        `Rendering PDF page ${i} of ${pdf.numPages}…`,
+        20 + Math.round((i / pdf.numPages) * 65),
+        `${file.name} • ${Math.round((i / pdf.numPages) * 100)}%`
+      );
       const pdfPage = await pdf.getPage(i);
       // ~200 DPI for initial raster (fast & sharp enough for preview + embedding)
       const scale    = 200 / 72;
@@ -1898,18 +1908,46 @@ const App = {
   },
 
   /* ── Progress overlay ───────────────────────────────────────── */
-  showProgress(text, pct=0) {
-    document.getElementById('progress-overlay').classList.add('visible');
-    document.getElementById('progress-text').textContent = text;
-    document.getElementById('progress-bar').style.width  = pct + '%';
-    document.getElementById('progress-sub').textContent  = '';
+  showProgress(text, pct = 0, sub = 'Please wait') {
+    const el = document.getElementById('progress-overlay');
+    if (el) {
+      el.style.display = 'flex';
+      el.classList.add('visible');
+      const pt = document.getElementById('progress-text');
+      const pb = document.getElementById('progress-bar');
+      const ps = document.getElementById('progress-sub');
+      if (pt) pt.textContent = text;
+      if (pb) pb.style.width = pct + '%';
+      if (ps) ps.textContent = sub || '';
+    } else if (window.StudioShell && window.StudioShell.showProgress) {
+      window.StudioShell.showProgress(text, pct, sub);
+    }
   },
-  updateProgress(text, pct) {
-    document.getElementById('progress-text').textContent = text;
-    document.getElementById('progress-bar').style.width  = pct + '%';
+  updateProgress(text, pct, sub) {
+    const el = document.getElementById('progress-overlay');
+    if (el) {
+      const pt = document.getElementById('progress-text');
+      const pb = document.getElementById('progress-bar');
+      const ps = document.getElementById('progress-sub');
+      if (pt) pt.textContent = text;
+      if (pb) pb.style.width = pct + '%';
+      if (sub !== undefined && ps) ps.textContent = sub;
+    } else if (window.StudioShell && window.StudioShell.updateProgress) {
+      window.StudioShell.updateProgress(pct, text);
+      if (sub !== undefined) {
+        const ps = document.getElementById('studio-progress-sub');
+        if (ps) ps.textContent = sub;
+      }
+    }
   },
   hideProgress() {
-    document.getElementById('progress-overlay').classList.remove('visible');
+    const el = document.getElementById('progress-overlay');
+    if (el) {
+      el.style.display = 'none';
+      el.classList.remove('visible');
+    } else if (window.StudioShell && window.StudioShell.hideProgress) {
+      window.StudioShell.hideProgress();
+    }
   },
 
   /* ── 10. INITIALIZATION ─────────────────────────────────────── */
