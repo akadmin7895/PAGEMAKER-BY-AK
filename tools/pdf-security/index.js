@@ -17,9 +17,8 @@
         <div class="card">
           <div class="card-title">1. Select PDF File</div>
           <div class="dropzone" id="psec-dropzone" style="padding:18px 12px;">
-            <div style="font-size:24px; margin-bottom:4px;" id="psec-dz-icon">🔐</div>
-            <div style="font-size:12px; font-weight:600;" id="psec-dz-title">Drop PDF or Click to Upload</div>
-            <div style="font-size:10.5px; color:var(--text-dim); margin-top:2px;">100% private — processed locally on your device</div>
+            <div style="font-size:28px; margin-bottom:4px;" id="psec-dz-icon">🔐</div>
+            <div style="font-size:12px; font-weight:700;" id="psec-dz-title">Drop PDF</div>
           </div>
           <input type="file" id="psec-file-input" accept=".pdf,application/pdf" style="display:none;">
           <div id="psec-file-pill" class="psec-file-pill" style="display:none;">
@@ -101,12 +100,11 @@
 
       <main class="main-content">
         <div class="psec-preview-stage" id="psec-preview-stage">
-          <div id="psec-empty-state" style="text-align:center; color:var(--text-muted); max-width:360px;">
-            <div style="font-size:44px; margin-bottom:10px;">🔐</div>
-            <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">PDF Lock &amp; Unlock</div>
-            <div style="font-size:12px; line-height:1.5;">
-              Upload a PDF to lock it with a password (RC4-128), or switch to <strong>Unlock PDF</strong> to create a password-free copy using your password.
+          <div id="psec-empty-state" style="text-align:center; color:var(--text-muted); max-width:280px;">
+            <div style="width:76px; height:76px; margin:0 auto 14px; border-radius:24px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, rgba(251,113,133,0.2), rgba(56,189,248,0.2)); border:1px solid rgba(125,211,252,0.35); box-shadow:0 0 28px rgba(56,189,248,0.22); color:#7dd3fc;">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.4"/></svg>
             </div>
+            <div style="font-size:15px; font-weight:700; color:var(--text);">PDF Lock &amp; Unlock</div>
           </div>
           <canvas id="psec-preview-canvas" class="psec-preview-canvas" style="display:none;"></canvas>
         </div>

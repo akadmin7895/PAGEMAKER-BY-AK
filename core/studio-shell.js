@@ -88,15 +88,27 @@ window.StudioShell = {
       'pipeline-builder': `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
     };
 
+    const TOOL_COLORS = {
+      'polaroid-maker': '#38bdf8',
+      'deck-maker': '#a78bfa',
+      'photo-frame-maker': '#34d399',
+      'magazine-imposer': '#60a5fa',
+      'quick-converter': '#f472b6',
+      'file-color-converter': '#2dd4bf',
+      'booklet-imposer': '#818cf8',
+      'magazine-tiff': '#e879f9',
+      'pdf-security': '#fb7185',
+      'pipeline-builder': '#fbbf24'
+    };
+
     const tools = window.ToolRegistry.list();
     viewport.innerHTML = `
       <div class="home-dashboard">
         <div class="home-hero">
           <div style="display:flex; align-items:center; gap:14px;">
-            <img src="favicon.png" alt="PM" style="width:44px; height:44px; border-radius:10px;">
+            <img src="favicon.png" alt="PM" style="width:44px; height:44px; border-radius:12px; box-shadow:0 0 18px rgba(56,189,248,0.35);">
             <div>
               <div class="home-hero-title">PageMaker <span>by AK</span></div>
-              <div class="home-hero-sub" style="font-size:11.5px;">Print &amp; Imposition Studio</div>
             </div>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -107,17 +119,19 @@ window.StudioShell = {
           </div>
         </div>
         <div class="home-tool-grid">
-          ${tools.map(t => `
-            <button class="home-tool-card" data-tool="${t.id}">
+          ${tools.map(t => {
+            const accent = TOOL_COLORS[t.id] || '#38bdf8';
+            return `
+            <button class="home-tool-card" data-tool="${t.id}" style="--tool-accent:${accent};">
               <div class="home-tool-top">
-                <div class="home-tool-icon" style="color:var(--accent);">${TOOL_SVGS[t.id] || t.icon || '🛠'}</div>
+                <div class="home-tool-icon">${TOOL_SVGS[t.id] || t.icon || '🛠'}</div>
                 <div style="min-width:0; flex:1;">
                   <div class="home-tool-name">${t.name}</div>
                 </div>
                 <span class="home-tool-cta">&rarr;</span>
               </div>
-            </button>
-          `).join('')}
+            </button>`;
+          }).join('')}
         </div>
       </div>
     `;

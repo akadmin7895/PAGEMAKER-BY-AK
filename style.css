@@ -2274,14 +2274,60 @@ body {
   }
 }
 
-/* ── Glassmorphism & Neon Bubble Theme ─────────────────────────────────── */
+/* ── Glassmorphism & Ambient Neon Bubble Theme ─────────────────────────── */
+@keyframes ambientFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2.5%, -3%, 0) scale(1.06); }
+}
+
 body {
+  position: relative;
   background:
-    radial-gradient(ellipse 80% 55% at 12% 8%, rgba(56, 189, 248, 0.16), transparent 60%),
-    radial-gradient(ellipse 70% 55% at 88% 18%, rgba(129, 140, 248, 0.18), transparent 62%),
-    radial-gradient(ellipse 65% 55% at 50% 95%, rgba(232, 121, 249, 0.11), transparent 65%),
-    #050814 !important;
+    radial-gradient(ellipse 85% 60% at 10% 10%, rgba(56, 189, 248, 0.22), transparent 58%),
+    radial-gradient(ellipse 75% 60% at 90% 16%, rgba(129, 140, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 75% 88%, rgba(232, 121, 249, 0.17), transparent 60%),
+    radial-gradient(ellipse 65% 50% at 20% 85%, rgba(52, 211, 153, 0.14), transparent 60%),
+    #040712 !important;
   background-attachment: fixed;
+}
+
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(110px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
+  animation: ambientFloat 16s ease-in-out infinite;
+}
+
+body::before {
+  width: 46vw;
+  height: 46vw;
+  max-width: 560px;
+  max-height: 560px;
+  top: -12%;
+  left: -8%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.34), rgba(129, 140, 248, 0.12) 60%, transparent 75%);
+}
+
+body::after {
+  width: 44vw;
+  height: 44vw;
+  max-width: 540px;
+  max-height: 540px;
+  bottom: -14%;
+  right: -8%;
+  animation-delay: -8s;
+  background: radial-gradient(circle, rgba(232, 121, 249, 0.28), rgba(52, 211, 153, 0.14) 60%, transparent 75%);
+}
+
+.header,
+.studio-shell {
+  position: relative;
+  z-index: 1;
 }
 
 .header {
@@ -2314,38 +2360,66 @@ body {
 }
 
 .home-tool-card {
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.60) 0%, rgba(30, 41, 69, 0.44) 100%) !important;
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  border: 1px solid rgba(125, 211, 252, 0.24) !important;
+  position: relative;
+  overflow: hidden;
+  --tool-accent: #38bdf8;
+  background:
+    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--tool-accent) 22%, transparent), transparent 58%),
+    linear-gradient(145deg, rgba(15, 23, 42, 0.64) 0%, rgba(30, 41, 69, 0.44) 100%) !important;
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid color-mix(in srgb, var(--tool-accent) 36%, rgba(255, 255, 255, 0.12)) !important;
   border-radius: 24px !important;
+  padding: 18px 20px !important;
   box-shadow:
     0 10px 30px rgba(2, 6, 23, 0.48),
-    0 0 16px rgba(56, 189, 248, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    0 0 18px color-mix(in srgb, var(--tool-accent) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease !important;
 }
 
 .home-tool-card:hover {
-  transform: translateY(-4px) scale(1.01) !important;
-  border-color: rgba(56, 189, 248, 0.78) !important;
+  transform: translateY(-4px) scale(1.015) !important;
+  border-color: var(--tool-accent) !important;
   box-shadow:
     0 18px 42px rgba(2, 6, 23, 0.65),
-    0 0 28px rgba(56, 189, 248, 0.34),
-    0 0 12px rgba(129, 140, 248, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+    0 0 30px color-mix(in srgb, var(--tool-accent) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
 }
 
 .home-tool-icon {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(129, 140, 248, 0.22) 100%) !important;
-  border: 1px solid rgba(125, 211, 252, 0.38) !important;
+  width: 50px !important;
+  height: 50px !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tool-accent) 28%, transparent) 0%, rgba(129, 140, 248, 0.18) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--tool-accent) 55%, rgba(255, 255, 255, 0.2)) !important;
   border-radius: 16px !important;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: var(--tool-accent) !important;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--tool-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.home-tool-name {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
 }
 
 .home-tool-cta {
-  color: #7dd3fc !important;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--tool-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tool-accent) 38%, transparent);
+  color: var(--tool-accent) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--tool-accent) 60%, transparent);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.home-tool-card:hover .home-tool-cta {
+  transform: translateX(3px);
+  background: color-mix(in srgb, var(--tool-accent) 28%, transparent);
 }
 
 /* Dedicated Glassy Neon Bubble Button for Android APK */
