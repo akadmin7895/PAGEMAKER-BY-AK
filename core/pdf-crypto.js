@@ -470,10 +470,189 @@ window.StudioPdfCrypto = (() => {
     return total;
   }
 
+  function extractPdfStringBytes(dictStr, keyName) {
+    const hexRe = new RegExp(`\\/${keyName}\\s*<([0-9A-Fa-f\\s]+)>`);
+    const hm = dictStr.match(hexRe);
+    if (hm) return fromHex(hm[1]);
+    const litRe = new RegExp(`\\/${keyName}\\s*\\(([^)]*)\\)`);
+    const lm = dictStr.match(litRe);
+    if (lm) {
+      const raw = new TextEncoder().encode(lm[1]);
+      return unescapePdfLiteral(raw);
+    }
+    return null;
+  }
+
+  function bytesEqual(a, b, len) {
+    if (!a || !b || a.length < len || b.length < len) return false;
+    for (let i = 0; i < len; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  /**
+   * Attempt 100% lossless vector decryption of an RC4-40/128 (V=1/2, R=2/3) PDF.
+   * Returns { pdfBytes, method: 'lossless-vector' } or { unsupported: true } or throws on wrong password.
+   */
+  function decryptPdfBytes(pdfBytes, password) {
+    const latin = new TextDecoder('latin1').decode(pdfBytes);
+    const trailerIdx = latin.lastIndexOf('trailer');
+    if (trailerIdx === -1) return { unsupported: true };
+
+    const trailerSlice = latin.slice(trailerIdx);
+    const encRefMatch = trailerSlice.match(/\/Encrypt\s+(\d+)\s+(\d+)\s+R/);
+    if (!encRefMatch) return { unsupported: true };
+
+    const encObjNum = parseInt(encRefMatch[1], 10);
+    const rootMatch = trailerSlice.match(/\/Root\s+(\d+\s+\d+\s+R)/);
+    const infoMatch = trailerSlice.match(/\/Info\s+(\d+\s+\d+\s+R)/);
+    const idMatch = trailerSlice.match(/\/ID\s*\[\s*<([0-9A-Fa-f]+)>/);
+    if (!rootMatch || !idMatch) return { unsupported: true };
+    const idBytes = fromHex(idMatch[1]);
+
+    // Locate /Encrypt object body
+    const encHdrRe = new RegExp(`\\b${encObjNum}\\s+0\\s+obj\\b`);
+    const encHdr = encHdrRe.exec(latin);
+    if (!encHdr) return { unsupported: true };
+    const encEnd = latin.indexOf('endobj', encHdr.index);
+    const encBody = latin.slice(encHdr.index, encEnd);
+
+    const vMatch = encBody.match(/\/V\s+(\d+)/);
+    const rMatch = encBody.match(/\/R\s+(\d+)/);
+    const lenMatch = encBody.match(/\/Length\s+(\d+)/);
+    const pMatch = encBody.match(/\/P\s+(-?\d+)/);
+    const v = vMatch ? parseInt(vMatch[1], 10) : 1;
+    const rev = rMatch ? parseInt(rMatch[1], 10) : 2;
+    const keyBits = lenMatch ? parseInt(lenMatch[1], 10) : (v === 1 ? 40 : 128);
+    const keyLen = Math.max(5, Math.min(16, Math.floor(keyBits / 8)));
+    if ((v !== 1 && v !== 2) || (rev !== 2 && rev !== 3) || !pMatch) {
+      return { unsupported: true };
+    }
+    const pVal = parseInt(pMatch[1], 10);
+    const oBytes = extractPdfStringBytes(encBody, 'O');
+    const uBytes = extractPdfStringBytes(encBody, 'U');
+    if (!oBytes || !uBytes) return { unsupported: true };
+
+    const checkUserKey = (pwdBytesOrStr, isRawBytes = false) => {
+      const padded = isRawBytes ? pwdBytesOrStr : padPassword(pwdBytesOrStr);
+      const pBuf = new Uint8Array(4);
+      new DataView(pBuf.buffer).setInt32(0, pVal, true);
+      const buf = new Uint8Array(32 + 32 + 4 + idBytes.length);
+      buf.set(padded.subarray(0, 32), 0);
+      buf.set(oBytes.subarray(0, 32), 32);
+      buf.set(pBuf, 64);
+      buf.set(idBytes, 68);
+      let h = md5(buf);
+      if (rev === 3) {
+        for (let i = 0; i < 50; i++) h = md5(h.subarray(0, keyLen));
+      }
+      const fk = h.subarray(0, keyLen);
+      if (rev === 2) {
+        const expectedU = rc4(fk, PDF_PADDING);
+        return bytesEqual(expectedU, uBytes, 32) ? fk : null;
+      } else {
+        const uBuf = new Uint8Array(32 + idBytes.length);
+        uBuf.set(PDF_PADDING, 0);
+        uBuf.set(idBytes, 32);
+        let res = rc4(fk, md5(uBuf));
+        for (let i = 1; i <= 19; i++) {
+          const k = new Uint8Array(keyLen);
+          for (let b = 0; b < keyLen; b++) k[b] = fk[b] ^ i;
+          res = rc4(k, res);
+        }
+        return bytesEqual(res, uBytes, 16) ? fk : null;
+      }
+    };
+
+    let fileKey = checkUserKey(password, false);
+    if (!fileKey) {
+      // Try as Owner Password
+      let oh = md5(padPassword(password));
+      if (rev === 3) {
+        for (let i = 0; i < 50; i++) oh = md5(oh.subarray(0, keyLen));
+      }
+      let recoveredUser = oBytes.subarray(0, 32);
+      if (rev === 2) {
+        recoveredUser = rc4(oh.subarray(0, keyLen), recoveredUser);
+      } else {
+        for (let i = 19; i >= 0; i--) {
+          const k = new Uint8Array(keyLen);
+          for (let b = 0; b < keyLen; b++) k[b] = oh[b] ^ i;
+          recoveredUser = rc4(k, recoveredUser);
+        }
+      }
+      fileKey = checkUserKey(recoveredUser, true);
+    }
+
+    if (!fileKey) {
+      throw new Error('Incorrect password. Please check the password and try again.');
+    }
+
+    // Parse all objects and decrypt them (excluding encObjNum)
+    const objRegex = /(\d+)\s+(\d+)\s+obj\b/g;
+    const objects = [];
+    let match;
+    const endObjBytes = new TextEncoder().encode('endobj');
+    const STREAM_BYTES = new TextEncoder().encode('stream');
+    const ENDSTREAM_BYTES = new TextEncoder().encode('endstream');
+    while ((match = objRegex.exec(latin)) !== null) {
+      if (match.index > trailerIdx) break;
+      const objNum = parseInt(match[1], 10);
+      const genNum = parseInt(match[2], 10);
+      const bodyStart = match.index + match[0].length;
+      let bodyEnd = indexOfBytes(pdfBytes, endObjBytes, bodyStart);
+      const streamCheck = indexOfBytes(pdfBytes, STREAM_BYTES, bodyStart);
+      if (streamCheck !== -1 && (bodyEnd === -1 || streamCheck < bodyEnd)) {
+        const esIdx = indexOfBytes(pdfBytes, ENDSTREAM_BYTES, streamCheck + 6);
+        if (esIdx !== -1) bodyEnd = indexOfBytes(pdfBytes, endObjBytes, esIdx + 9);
+      }
+      if (bodyEnd === -1) continue;
+      objRegex.lastIndex = bodyEnd + 6;
+      if (objNum === encObjNum) continue;
+      objects.push({ objNum, genNum, body: pdfBytes.subarray(bodyStart, bodyEnd) });
+    }
+
+    const enc = new TextEncoder();
+    const chunks = [];
+    let offset = 0;
+    const pushBytes = (arr) => { chunks.push(arr); offset += arr.length; };
+    pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+    const xrefEntries = new Map();
+    let maxObjNum = 0;
+    for (const obj of objects) {
+      if (obj.objNum > maxObjNum) maxObjNum = obj.objNum;
+      xrefEntries.set(obj.objNum, { offset, gen: obj.genNum });
+      const objKey = computeObjectKey(fileKey, obj.objNum, obj.genNum).subarray(0, Math.min(16, keyLen + 5));
+      const decBody = encryptObjectBody(obj.body, objKey);
+      pushBytes(enc.encode(`${obj.objNum} ${obj.genNum} obj`));
+      pushBytes(decBody);
+      pushBytes(enc.encode('\nendobj\n'));
+    }
+
+    const xrefOffset = offset;
+    const size = maxObjNum + 1;
+    let xrefStr = `xref\n0 ${size}\n0000000000 65535 f \n`;
+    for (let n = 1; n < size; n++) {
+      const entry = xrefEntries.get(n);
+      xrefStr += entry
+        ? `${String(entry.offset).padStart(10, '0')} ${String(entry.gen).padStart(5, '0')} n \n`
+        : `0000000000 65535 f \n`;
+    }
+    const idHex = toHex(idBytes);
+    xrefStr += `trailer\n<<\n/Size ${size}\n/Root ${rootMatch[1]}\n${infoMatch ? `/Info ${infoMatch[1]}\n` : ''}/ID [<${idHex}> <${idHex}>]\n>>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+    pushBytes(enc.encode(xrefStr));
+
+    const total = new Uint8Array(offset);
+    let pos = 0;
+    for (const c of chunks) { total.set(c, pos); pos += c.length; }
+    return { pdfBytes: total, method: 'lossless-vector' };
+  }
+
   return {
     md5,
     rc4,
     toHex,
-    encryptPdfBytes
+    encryptPdfBytes,
+    decryptPdfBytes
   };
 })();

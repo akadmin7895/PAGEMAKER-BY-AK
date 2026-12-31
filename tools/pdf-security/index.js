@@ -82,8 +82,9 @@
             <div class="form-group" style="margin-top:8px;">
               <label class="form-label">Unlocked Copy Quality</label>
               <select class="select" id="psec-unlock-dpi">
-                <option value="200">200 DPI (Fast &amp; Compact)</option>
-                <option value="300" selected>300 DPI (High Quality Print)</option>
+                <option value="vector" selected>Original Vector (100% Lossless)</option>
+                <option value="600">600 DPI (Ultra High Lossless PNG)</option>
+                <option value="300">300 DPI (High Quality Print)</option>
               </select>
             </div>
             <div style="font-size:10.5px; color:var(--text-muted); margin-top:8px; line-height:1.45;">
@@ -292,59 +293,81 @@
         return;
       }
 
-      const dpi = parseInt(document.getElementById('psec-unlock-dpi').value || '300', 10);
-      window.StudioShell.showProgress('Verifying password & unlocking PDF…', 5, loadedFile.name);
+      const modeChoice = document.getElementById('psec-unlock-dpi').value || 'vector';
+      window.StudioShell.showProgress('Verifying password & unlocking PDF…', 10, loadedFile.name);
 
       try {
-        window.StudioPdfUtils.initPdfJsWorker();
-        const loadingTask = pdfjsLib.getDocument({ data: loadedFile.bytes.slice(), password });
-        const srcPdf = await loadingTask.promise;
-        const total = srcPdf.numPages;
+        let unlockedBytes = null;
+        let detailLabel = '';
 
-        document.getElementById('psec-st-pages').textContent = String(total);
-        document.getElementById('psec-st-sec').textContent = 'Decrypted';
-
-        const outDoc = await PDFLib.PDFDocument.create();
-        const scale = dpi / 72;
-
-        for (let p = 1; p <= total; p++) {
-          const pct = 10 + Math.round((p / total) * 82);
-          window.StudioShell.updateProgress(pct, `Unlocking page ${p} of ${total} (${dpi} DPI)…`);
-          const page = await srcPdf.getPage(p);
-          const origVp = page.getViewport({ scale: 1 });
-          const renderVp = page.getViewport({ scale });
-
-          const cv = document.createElement('canvas');
-          cv.width = Math.round(renderVp.width);
-          cv.height = Math.round(renderVp.height);
-          await page.render({ canvasContext: cv.getContext('2d'), viewport: renderVp }).promise;
-
-          // Update preview on Page 1
-          if (p === 1) {
-            const prev = document.getElementById('psec-preview-canvas');
-            const empty = document.getElementById('psec-empty-state');
-            if (prev) {
-              prev.width = cv.width;
-              prev.height = cv.height;
-              prev.getContext('2d').drawImage(cv, 0, 0);
-              prev.style.display = 'block';
-            }
-            if (empty) empty.style.display = 'none';
+        // 1. Try 100% Lossless Vector Decryption first when "vector" is selected
+        if (modeChoice === 'vector' && window.StudioPdfCrypto && window.StudioPdfCrypto.decryptPdfBytes) {
+          const decRes = window.StudioPdfCrypto.decryptPdfBytes(loadedFile.bytes, password);
+          if (decRes && !decRes.unsupported && decRes.pdfBytes) {
+            unlockedBytes = decRes.pdfBytes;
+            let pages = '—';
+            try {
+              const p = await renderFirstPagePreview(unlockedBytes);
+              if (p) pages = p;
+            } catch (_) {}
+            document.getElementById('psec-st-pages').textContent = String(pages);
+            detailLabel = `Lossless Vector Copy • ${pages} page(s)`;
           }
-
-          const jpgBlob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.96));
-          const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
-          cv.width = 0; cv.height = 0;
-
-          const embedded = await outDoc.embedJpg(jpgBytes);
-          const outPage = outDoc.addPage([origVp.width, origVp.height]);
-          outPage.drawImage(embedded, { x: 0, y: 0, width: origVp.width, height: origVp.height });
         }
 
-        window.StudioShell.updateProgress(96, 'Saving unlocked PDF copy…');
-        const unlockedBytes = await outDoc.save();
-        window.StudioShell.hideProgress();
+        // 2. High-Res Lossless PNG Fallback (for AES-128 / AES-256 or explicit DPI choice)
+        if (!unlockedBytes) {
+          const dpi = modeChoice === '300' ? 300 : 600;
+          window.StudioPdfUtils.initPdfJsWorker();
+          const loadingTask = pdfjsLib.getDocument({ data: loadedFile.bytes.slice(), password });
+          const srcPdf = await loadingTask.promise;
+          const total = srcPdf.numPages;
 
+          document.getElementById('psec-st-pages').textContent = String(total);
+          document.getElementById('psec-st-sec').textContent = 'Decrypted';
+
+          const outDoc = await PDFLib.PDFDocument.create();
+          const scale = dpi / 72;
+
+          for (let p = 1; p <= total; p++) {
+            const pct = 15 + Math.round((p / total) * 78);
+            window.StudioShell.updateProgress(pct, `Unlocking page ${p} of ${total} (${dpi} DPI Lossless)…`);
+            const page = await srcPdf.getPage(p);
+            const origVp = page.getViewport({ scale: 1 });
+            const renderVp = page.getViewport({ scale });
+
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(renderVp.width);
+            cv.height = Math.round(renderVp.height);
+            await page.render({ canvasContext: cv.getContext('2d'), viewport: renderVp }).promise;
+
+            if (p === 1) {
+              const prev = document.getElementById('psec-preview-canvas');
+              const empty = document.getElementById('psec-empty-state');
+              if (prev) {
+                prev.width = cv.width;
+                prev.height = cv.height;
+                prev.getContext('2d').drawImage(cv, 0, 0);
+                prev.style.display = 'block';
+              }
+              if (empty) empty.style.display = 'none';
+            }
+
+            const pngBlob = await new Promise(res => cv.toBlob(res, 'image/png'));
+            const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+            cv.width = 0; cv.height = 0;
+
+            const embedded = await outDoc.embedPng(pngBytes);
+            const outPage = outDoc.addPage([origVp.width, origVp.height]);
+            outPage.drawImage(embedded, { x: 0, y: 0, width: origVp.width, height: origVp.height });
+          }
+
+          window.StudioShell.updateProgress(96, 'Saving unlocked PDF copy…');
+          unlockedBytes = await outDoc.save();
+          detailLabel = `Unlocked Copy • ${total} page(s) • ${dpi} DPI Lossless PNG`;
+        }
+
+        window.StudioShell.hideProgress();
         const base = loadedFile.name.replace(/\.pdf$/i, '');
         const payload = window.StudioContracts.createPayload({
           kind: 'pdf',
@@ -353,7 +376,7 @@
           pdfBytes: unlockedBytes
         });
         document.getElementById('psec-st-sec').textContent = 'Unlocked Copy Ready';
-        window.StudioShell.showExportModal(payload, `Unlocked Copy • ${total} page(s) • ${dpi} DPI`);
+        window.StudioShell.showExportModal(payload, detailLabel);
       } catch (err) {
         window.StudioShell.hideProgress();
         const msg = (err && (err.name === 'PasswordException' || /password/i.test(err.message || '')))
